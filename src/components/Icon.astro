@@ -1,0 +1,10 @@
+---
+/** @fukicycle/design のアイコン。色は CSS の color で変わる。手で描いたアイコンは足さない */
+interface Props { name: string; size?: number; glass?: boolean }
+const { name, size = 22, glass = false } = Astro.props;
+const files = import.meta.glob<string>('/node_modules/@fukicycle/design/icons/*/*.svg', { query: '?raw', import: 'default', eager: true });
+const raw = files[`/node_modules/@fukicycle/design/icons/${glass ? 'glass' : 'line'}/${name}.svg`];
+if (!raw) throw new Error(`アイコン ${name} が @fukicycle/design にありません`);
+const svg = raw.replace(/ width="24" height="24"/, '').replace('<svg ', `<svg aria-hidden="true" focusable="false" width="${size}" height="${size}" `);
+---
+<Fragment set:html={svg} />
