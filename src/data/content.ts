@@ -89,13 +89,15 @@ export const otherWorks: { name: Text; note: Text; url: string }[] = [
 ];
 
 /** 歩み。実際の順番なので年で並べる */
-export const steps: { year: Text; title: Text; body: Text; top?: boolean }[] = [
+export const steps: { year: Text; title: Text; body: Text; top?: boolean; next?: boolean }[] = [
   { year: { ja: '2017', en: '2017' }, title: { ja: '未経験で入社', en: 'Starting from zero' }, body: { ja: '大分工業高校を出て、トヨタ自動車へ。Linux、Windows Server、Cisco を一から学ぶ。', en: 'Joined Toyota Motor from Oita Technical High School. Learned Linux, Windows Server and Cisco from scratch.' } },
   { year: { ja: '2018–19', en: '2018–19' }, title: { ja: 'ネットワークで日本一', en: 'National champion in networks' }, body: { ja: '技能五輪全国大会 ITネットワークシステム管理。第56回で銅、第57回で金。', en: 'National Skills Competition, IT Network Systems Administration. Bronze at the 56th, gold at the 57th.' } },
   { year: { ja: '2020–22', en: '2020–22' }, title: { ja: 'プログラミングで世界一', en: 'World champion in software' }, body: { ja: '技能五輪国際大会（WorldSkills 2022）IT Software Solutions for Business 職種で優勝。はじめてのプログラミングから3年、1日およそ10時間の訓練。', en: 'Gold in IT Software Solutions for Business at WorldSkills 2022. Three years after first learning to code, at about ten hours a day.' }, top: true },
   { year: { ja: '2023–24', en: '2023–24' }, title: { ja: '教える側へ', en: 'Coaching the next team' }, body: { ja: '技能五輪の専任指導者として、日本代表と全国大会の選手を育てる。', en: 'Full-time WorldSkills trainer for national and international competitors.' } },
   { year: { ja: '2025', en: '2025' }, title: { ja: '工場を見守る仕組み', en: 'Watching over factories' }, body: { ja: '工場の原動力を監視する SCADA システムを開発。', en: 'Built SCADA systems that monitor factory utilities.' } },
   { year: { ja: '2026', en: '2026' }, title: { ja: '現場のAIの土台', en: 'Foundations for shop-floor AI' }, body: { ja: '製造現場のAIプラットフォームで、インフラの設計と開発を担当。', en: 'Designing and building the infrastructure of an AI platform for manufacturing.' } },
+  // まだ見えない先の年。数字はうすく、ガラスを通したところだけはっきり見える
+  { year: { ja: '2027〜', en: '2027–' }, title: { ja: '次、何つくる？', en: 'What shall we make next?' }, body: { ja: 'まだ決まっていません。つくりたいものがある方、一緒に考えませんか。', en: 'Nothing is decided yet. If there is something you want to exist, let’s think about it together.' }, next: true },
 ];
 
 export const tools: { label: Text; items: string }[] = [
@@ -117,7 +119,7 @@ export const ui = {
     heroHint: 'ガラスは、押したり、つまんだりできます。',
     seeWorks: '作品を見る',
     windStop: '風を止める', windStart: '風を吹かせる', soundOn: 'ガラスの音を出す', soundOff: 'ガラスの音を止める',
-    works: 'つくったもの', worksNav: '作品を選ぶ', others: 'ほかにも、いろいろ',
+    works: 'つくったもの', worksNav: '作品を選ぶ', yearsNav: '年を選ぶ', nextLink: 'つくりたいものを話す', others: 'ほかにも、いろいろ',
     path: '歩み', pathLead: 'プログラミング未経験から、3年で世界一へ。',
     pathOfficial: '技能五輪国際大会（WorldSkills 2022）IT Software Solutions for Business 職種 優勝',
     likes: '好きなもの',
@@ -143,7 +145,7 @@ export const ui = {
     heroHint: 'Push the glass, or grab it and let go.',
     seeWorks: 'See the works',
     windStop: 'Stop the wind', windStart: 'Let the wind blow', soundOn: 'Turn on the glass chimes', soundOff: 'Turn off the glass chimes',
-    works: 'Things I made', worksNav: 'Choose a work', others: 'And a few more',
+    works: 'Things I made', worksNav: 'Choose a work', yearsNav: 'Choose a year', nextLink: 'Tell me your idea', others: 'And a few more',
     path: 'The path so far', pathLead: 'From never having coded to world champion in three years.',
     pathOfficial: 'Gold medal, IT Software Solutions for Business, WorldSkills Competition 2022',
     likes: 'Things I like',

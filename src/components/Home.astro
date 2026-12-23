@@ -86,12 +86,17 @@ const nav = [
         <div class="wheel-slot" id="wheel-a" aria-hidden="true"></div>
         <ol class="steps">
           {steps.map((s, k) => (
-            <li class:list={['step', k === 0 && 'is-now', s.top && 'is-top']}>
+            <li class:list={['step', k === 0 && 'is-now', s.top && 'is-top', s.next && 'is-next']}>
               <p class="year" data-ink>{s.year[lang]}</p>
-              <div class="step-in"><h3>{s.title[lang]}</h3><p>{s.body[lang]}</p></div>
+              <div class="step-in"><h3>{s.title[lang]}</h3><p>{s.body[lang]}</p>
+                {s.next && <a class="btn" href="#contact">{t.nextLink}</a>}
+              </div>
             </li>
           ))}
         </ol>
+        <div class="year-nav" role="group" aria-label={t.yearsNav}>
+          {steps.map((s, k) => <button type="button" aria-label={`${s.year[lang]} ${s.title[lang]}`} aria-current={k === 0 ? 'true' : undefined}>{s.year[lang].slice(0, 4)}</button>)}
+        </div>
       </div>
     </section>
 

@@ -26,7 +26,7 @@ export async function start() {
   const hero = $('#hero'), worksEl = $('#works'), pathEl = $('#path'), contact = $('#contact');
   const panel = $('#panel'), wheelA = $('#wheel-a'), wheelB = $('#wheel-b');
   const workEls = all('.work'), workBtns = all<HTMLButtonElement>('.work-nav button'), stepEls = all('.step');
-  const yearEls = all('.year');
+  const yearEls = all('.year'), yearBtns = all<HTMLButtonElement>('.year-nav button');
   const swing = createPendulums();
   const { hand } = swing;
 
@@ -135,10 +135,15 @@ export async function start() {
     workEls.forEach((el, i) => el.classList.toggle('is-now', i === k));
     workBtns.forEach((b, i) => (i === k ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
   };
-  workBtns.forEach((b, k) => b.addEventListener('click', () => {
-    const range = worksEl.offsetHeight - innerHeight;
-    scrollTo({ top: worksEl.offsetTop + (range * (k + 0.5)) / workBtns.length, behavior: 'smooth' });
+  // 選んだ項目の「ちょうど真ん中」まで進む
+  const jump = (sec: HTMLElement, btns: HTMLButtonElement[]) => btns.forEach((b, k) => b.addEventListener('click', () => {
+    scrollTo({ top: sec.offsetTop + ((sec.offsetHeight - innerHeight) * (k + 0.5)) / btns.length, behavior: 'smooth' });
   }));
+  jump(worksEl, workBtns);
+  jump(pathEl, yearBtns);
+
+  // 年表の位置（0 が最初の年）。スクロールでは行き先の年だけを決め、車輪は自分の勢いで転がって必ず年の上で止まる
+  let at = 0, atV = 0;
 
   // ---- 音：最初は止めてある ----
   let audio: AudioContext | undefined, soundOn = false;
@@ -248,6 +253,7 @@ export async function start() {
   const rev = slots.map((s) => COUNT - 1 - s);
 
   let slow = 0, frames = 0, last = performance.now(), stepNow = 0;
+  const nextAt = stepEls.findIndex((el) => el.classList.contains('is-next'));
   const frame = (t: number) => {
     requestAnimationFrame(frame);
     if (document.hidden) { last = t; return; }
@@ -288,15 +294,24 @@ export async function start() {
     });
 
     // 年を転がる車輪。進んだ距離と回った角度が、すべらずに合う
-    const n = stepEls.length, s = clamp((smoothY - pTop) / (pEnd - pTop)) * (n - 1);
-    const k = Math.min(Math.floor(s), n - 2), at = k + ease((s - k - 0.2) / 0.6);
-    const gap = W;
-    if (Math.round(at) !== stepNow) { stepNow = Math.round(at); stepEls.forEach((el, i) => el.classList.toggle('is-now', i === stepNow)); }
+    const n = stepEls.length, goal = clamp(Math.floor(((y - pTop) / (pEnd - pTop)) * n), 0, n - 1);
+    for (let i = 0; i < 4; i++) { atV += ((goal - at) * 34 - atV * 11.2) * (dt / 4); at += atV * (dt / 4); }
+    if (Math.abs(goal - at) < 0.0004 && Math.abs(atV) < 0.001) { at = goal; atV = 0; }
+    // 年の間隔は、いちばん長い年よりも広くとる（となりの年と重ならない）
+    const gap = Math.max(W, ...yearInks.map((o) => o.w + 24));
+    if (goal !== stepNow) {
+      stepNow = goal;
+      stepEls.forEach((el, i) => el.classList.toggle('is-now', i === goal));
+      yearBtns.forEach((b, i) => (i === goal ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+    }
     const rad = (r: DOMRect) => Math.min(r.width, r.height) / 2;
     if (tHang <= 0) { spinV = mix(spinV, (breeze ? 0.12 : 0) + clamp(dy / H, -3, 3) * 1.6, 1 - Math.exp(-dt * 2)); if (tRest > 0) spin += spinV * dt; }
+    // 最後の「これから」は、数字をガラス越しに見せる。スマホは車輪が数字の上へ、広い画面は数字が車輪の奥へ来る
+    const ahead = clamp(at - nextAt + 1), restX = rA.left + rA.width / 2, future = yearInks[nextAt];
+    const meet = future.px + future.w / 2, rollX = tall() ? mix(restX, meet, ahead) : restX, deep = tall() ? 0 : Math.min(restX - meet, W - 8 - future.px - future.w);
     const wheel: Wheel = {
-      x: mix(rA.left + rA.width / 2, rB.left + rB.width / 2, tRest), y: mix(rA.top + rA.height / 2, rB.top + rB.height / 2, tRest),
-      r: mix(rad(rA), rad(rB), tRest), a: -(at * gap) / Math.max(rad(rA), 1) - spin,
+      x: mix(rollX, rB.left + rB.width / 2, tRest), y: mix(rA.top + rA.height / 2, rB.top + rB.height / 2, tRest),
+      r: mix(rad(rA), rad(rB), tRest), a: -(at * gap + rollX - restX) / Math.max(rad(rA), 1) - spin,
       on: clamp((tWheel - 0.55) / 0.45) * clamp(1 - tHang * 3), road: clamp((tWheel - 0.8) * 5) * clamp(1 - tRest * 5),
     };
     const settle = Math.round(wheel.a / (Math.PI * 2)) * Math.PI * 2;
@@ -320,7 +335,7 @@ export async function start() {
     const inks: Ink[] = [];
     const place = (o: Sheet, dx = 0, reveal?: number) => { const q = { ...o, x: o.px + dx, y: o.py - y, reveal }; if (q.y < H && q.y + q.h > 0 && q.x < W && q.x + q.w > 0) inks.push(q); };
     if (y < H * 1.2) place(nameInk, 0, intro);
-    else if (y > pTop - vh && y < pEnd + vh) yearInks.forEach((o, i) => { const q = { ...o, x: o.px + (i - at) * gap, y: yearEls[i].getBoundingClientRect().top - 24 }; if (Math.abs(i - at) < 0.999) inks.push(q); });
+    else if (y > pTop - vh && y < pEnd + vh) yearInks.forEach((o, i) => { const q = { ...o, x: o.px + (i - at) * gap + (i === nextAt ? deep : 0), y: yearEls[i].getBoundingClientRect().top - 24, veil: i === nextAt ? 0.72 : 0 }; if (Math.abs(i - at) < 0.999 || (i === nextAt && q.x < W)) inks.push(q); });
     else place(contactInk);
 
     glass.draw(poses, wheel, inks.slice(0, 2), [pics[from], pics[now]], slots);
