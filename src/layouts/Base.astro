@@ -1,8 +1,9 @@
 ---
 import '@fukicycle/design/css/tokens.css';
-import '@fontsource/shippori-mincho/800.css';
-import '@fontsource/zen-kaku-gothic-new/400.css';
-import '@fontsource/zen-kaku-gothic-new/700.css';
+import '@fontsource/ibm-plex-sans-jp/100.css';
+import '@fontsource/ibm-plex-sans-jp/200.css';
+import '@fontsource/ibm-plex-sans-jp/400.css';
+import '@fontsource/ibm-plex-sans-jp/500.css';
 import '../styles/global.css';
 import { ui, links, type Lang } from '../data/content';
 
@@ -53,7 +54,7 @@ const person = {
         <script type="application/ld+json" is:inline set:html={JSON.stringify(person)} />
       </Fragment>
     )}
-    <meta name="theme-color" content="#BFE3FB" />
+    <meta name="theme-color" content="#BFDFF5" />
     <link rel="icon" href="/portfolio/favicon.svg" type="image/svg+xml" />
     <meta property="og:type" content="profile" />
     <meta property="og:title" content={t.title} />
@@ -66,6 +67,11 @@ const person = {
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="佐藤風輝 Fuki Sato" />
     <meta name="twitter:card" content="summary_large_image" />
+    {/* 動きのある見せ方にするかは、描く前に決める（あとから変えると画面ががたつく）。
+        使えない・減らしたい環境では、同じ中身がふつうのページとして並ぶ */}
+    <script is:inline>
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches && window.WebGLRenderingContext) document.documentElement.classList.add('is-live');
+    </script>
   </head>
   <body>
     <a class="skip" href="#main">{t.skip}</a>

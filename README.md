@@ -2,7 +2,7 @@
 
 https://fukicycle.github.io/portfolio/
 
-風に揺れて、光に輝く色ガラスのサイト。Astro の静的サイトで、質感とアイコンは [fukicycle/design](https://github.com/fukicycle/design) を使っています。
+風に揺れて、光に輝くガラスのサイト。Astro の静的サイトで、質感とアイコンは [fukicycle/design](https://github.com/fukicycle/design) を使っています。
 
 ```bash
 npm install

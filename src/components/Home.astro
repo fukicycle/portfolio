@@ -15,27 +15,22 @@ const nav = [
   { id: 'likes', icon: 'heart', label: t.nav.likes },
   { id: 'contact', icon: 'chat', label: t.nav.contact },
 ];
-
-// 28本のスポーク。左右のフランジから半分ずつ、交差させて張る（本物の手組みと同じ考え方）
-const spokes = Array.from({ length: 28 }, (_, i) => {
-  const rim = (i * 2 * Math.PI) / 28;
-  const hub = rim + (i % 4 < 2 ? 1 : -1) * 1.25;
-  return { x1: 100 + 11 * Math.cos(hub), y1: 100 + 11 * Math.sin(hub), x2: 100 + 80 * Math.cos(rim), y2: 100 + 80 * Math.sin(rim) };
-});
-const rimColors = ['#F4512C', '#FFB300', '#0FA3A3', '#2B5FB3'];
 ---
 <Base lang={lang}>
-  <header class="top wrap">
+  {/* ガラスは全部ここに描く。7枚の同じガラスが、ページの最後まで形を変えて動く */}
+  <canvas id="glass" aria-hidden="true"></canvas>
+
+  <header class="top">
     <nav class="top-nav" aria-label={t.navLabel}>
-      {nav.map((n) => <a href={`#${n.id}`}><Icon name={n.icon} size={20} />{n.label}</a>)}
+      <span class="pane"></span>
+      {nav.map((n) => <a href={`#${n.id}`}><Icon name={n.icon} size={19} />{n.label}</a>)}
     </nav>
     <a class="lang" href={other.href} lang={other.lang} hreflang={other.lang}>{t.otherLang}</a>
   </header>
 
   <main id="main">
     <section class="hero" id="hero" aria-labelledby="name">
-      <canvas id="glass" aria-hidden="true"></canvas>
-      <h1 id="name" class={`name name-${lang}`}>
+      <h1 id="name" class={`name name-${lang}`} data-ink>
         {nameLines.map((l) => <span class="line">{l}</span>)}
       </h1>
       <div class="hero-foot wrap">
@@ -43,9 +38,9 @@ const rimColors = ['#F4512C', '#FFB300', '#0FA3A3', '#2B5FB3'];
           <p class="hero-lead">{t.heroLead}</p>
           <a class="btn btn-primary" href="#works">{t.seeWorks}</a>
         </div>
-        <div class="hero-ctl" hidden>
+        <div class="hero-ctl">
           <p>{t.heroHint}</p>
-          <button class="icon-btn" id="wind" type="button" aria-label={t.windStop} title={t.windStop} data-on={t.windStop} data-off={t.windStart}>
+          <button class="icon-btn is-on" id="wind" type="button" aria-label={t.windStop} title={t.windStop} data-on={t.windStop} data-off={t.windStart}>
             <span class="when-on"><Icon name="pause" /></span><span class="when-off"><Icon name="play" /></span>
           </button>
           <button class="icon-btn" id="sound" type="button" aria-pressed="false" aria-label={t.soundOn} title={t.soundOn} data-on={t.soundOff} data-off={t.soundOn}>
@@ -56,52 +51,44 @@ const rimColors = ['#F4512C', '#FFB300', '#0FA3A3', '#2B5FB3'];
     </section>
 
     <section id="works" class="works" aria-labelledby="works-t">
-      <h2 id="works-t" class="wrap">{t.works}</h2>
-      {works.map((w) => (
-        <article class="work" data-glass={w.glass}>
-          <div class="stage">
-            <div class="phones">
-              {w.screens.map((s) => <Image class="phone" src={s.src} alt={s.alt[lang]} widths={[300, 585]} sizes="(max-width: 899px) 44vw, 280px" />)}
-            </div>
-            <div class="strip" data-sway aria-hidden="true"><span class="pane"></span><span class="strip-name" lang={lang}>{w.name[lang]}</span></div>
-          </div>
-          <div class="work-copy">
-            <h3>{w.name[lang]}</h3>
-            <p class="work-lead">{w.lead[lang]}</p>
-            <p>{w.body[lang]}</p>
-            <a class="btn" href={w.url}>{w.linkLabel[lang]}<Icon name="external" size={18} /></a>
-          </div>
-        </article>
-      ))}
-      <div class="wrap others">
-        <h3>{t.others}</h3>
-        <ul>
-          {otherWorks.map((o) => <li><a href={o.url}>{o.name[lang]}</a><span>{o.note[lang]}</span></li>)}
-        </ul>
+      <div class="pin wrap">
+        <h2 id="works-t" data-swing>{t.works}</h2>
+        {/* 7枚のガラスが、この枠の中で1枚のパネルに組み上がる */}
+        <div class="panel" id="panel" aria-hidden="true"></div>
+        <div class="work-list">
+          {works.map((w, k) => (
+            <article class:list={['work', k === 0 && 'is-now']}>
+              <div class="shots">
+                {w.screens.map((s) => <Image class="shot" src={s.src} alt={s.alt[lang]} widths={[585]} sizes="300px" />)}
+              </div>
+              <div class="work-copy">
+                <h3 data-swing>{w.name[lang]}</h3>
+                <p class="work-lead">{w.lead[lang]}</p>
+                <p>{w.body[lang]}</p>
+                <a class="btn" href={w.url}>{w.linkLabel[lang]}<Icon name="external" size={18} /></a>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div class="work-nav" role="group" aria-label={t.worksNav}>
+          {works.map((w, k) => <button type="button" aria-current={k === 0 ? 'true' : undefined}>{w.name[lang]}</button>)}
+        </div>
       </div>
     </section>
 
     <section id="path" class="path" aria-labelledby="path-t">
-      <div class="wrap">
-        <h2 id="path-t">{t.path}</h2>
-        <p class="path-lead">{t.pathLead}</p>
-        <p class="official">{t.pathOfficial}</p>
-      </div>
-      <div class="hang">
-        <svg class="stream" viewBox="0 0 1440 560" preserveAspectRatio="none" aria-hidden="true">
-          {rimColors.map((c, i) => (
-            <path d={`M-40 ${470 + i * 26} C 260 ${520 + i * 20}, 380 ${300 + i * 34}, 640 ${250 + i * 30} S 1040 ${330 + i * 18}, 1480 ${60 + i * 40}`} stroke={c} />
-          ))}
-        </svg>
-        <ol class="steps wrap">
-          {steps.map((s) => (
-            <li class:list={['step', s.gold && 'gold']} data-sway>
-              <span class="pane"></span>
-              <div class="step-in">
-                <p class="year">{s.year[lang]}</p>
-                <h3>{s.title[lang]}</h3>
-                <p>{s.body[lang]}</p>
-              </div>
+      <div class="pin wrap">
+        <div class="path-head">
+          <h2 id="path-t" data-swing>{t.path}</h2>
+          <p class="path-lead">{t.pathLead}</p>
+          <p>{t.pathOfficial}</p>
+        </div>
+        <div class="wheel-slot" id="wheel-a" aria-hidden="true"></div>
+        <ol class="steps">
+          {steps.map((s, k) => (
+            <li class:list={['step', k === 0 && 'is-now', s.top && 'is-top']}>
+              <p class="year" data-ink>{s.year[lang]}</p>
+              <div class="step-in"><h3>{s.title[lang]}</h3><p>{s.body[lang]}</p></div>
             </li>
           ))}
         </ol>
@@ -110,7 +97,7 @@ const rimColors = ['#F4512C', '#FFB300', '#0FA3A3', '#2B5FB3'];
 
     <section id="likes" class="likes wrap" aria-labelledby="likes-t">
       <div class="likes-copy">
-        <h2 id="likes-t">{t.likes}</h2>
+        <h2 id="likes-t" data-swing>{t.likes}</h2>
         {t.likeItems.map((l) => (
           <div class="like">
             <h3>{l.h}</h3>
@@ -119,39 +106,38 @@ const rimColors = ['#F4512C', '#FFB300', '#0FA3A3', '#2B5FB3'];
           </div>
         ))}
       </div>
-      <div class="wheel" aria-hidden="true">
-        <svg viewBox="0 0 200 200" id="wheel">
-          <circle cx="100" cy="100" r="97" class="tire" />
-          {rimColors.map((c, i) => (
-            <circle cx="100" cy="100" r="87" class="rim" stroke={c} pathLength="100" stroke-dasharray="31 69" stroke-dashoffset={-i * 25} />
-          ))}
-          <circle cx="100" cy="100" r="93.4" class="edge" /><circle cx="100" cy="100" r="80.6" class="edge" />
-          {spokes.map((s) => <line {...s} />)}
-          <circle cx="100" cy="100" r="13" class="hub" /><circle cx="100" cy="100" r="4" class="axle" />
-        </svg>
+      <div class="wheel-slot" id="wheel-b" aria-hidden="true"></div>
+    </section>
+
+    <section class="wrap more">
+      <div>
+        <h2 data-swing>{t.others}</h2>
+        <ul class="others">
+          {otherWorks.map((o) => <li><a href={o.url}>{o.name[lang]}</a><span>{o.note[lang]}</span></li>)}
+        </ul>
+      </div>
+      <div>
+        <h2 data-swing>{t.tools}</h2>
+        <dl class="tools">
+          {tools.map((g) => <div><dt>{g.label[lang]}</dt><dd>{g.items}</dd></div>)}
+        </dl>
       </div>
     </section>
 
-    <section class="wrap tools-sec" aria-labelledby="tools-t">
-      <h2 id="tools-t">{t.tools}</h2>
-      <dl class="tools">
-        {tools.map((g) => <div><dt>{g.label[lang]}</dt><dd>{g.items}</dd></div>)}
-      </dl>
-    </section>
-
-    <section id="contact" class="contact wrap" aria-labelledby="contact-t">
-      <h2 id="contact-t">{t.contact}</h2>
-      <p>{t.contactLead}</p>
-      <div class="contact-acts">
-        <a class="btn btn-primary" href={links.mail}>{t.mail}</a>
-        <a class="btn" href={links.github}>GitHub<Icon name="external" size={18} /></a>
-        <a class="btn" href={links.substack}>Substack<Icon name="external" size={18} /></a>
+    <section id="contact" class="contact" aria-labelledby="contact-t">
+      <h2 id="contact-t" class={`name-${lang}`} data-ink>{t.contact.map((l) => <span class="line">{l}</span>)}</h2>
+      <div class="wrap contact-in">
+        <p>{t.contactLead}</p>
+        <div class="contact-acts">
+          <a class="btn btn-primary" href={links.mail}>{t.mail}</a>
+          <a class="btn" href={links.github}>GitHub<Icon name="external" size={18} /></a>
+          <a class="btn" href={links.substack}>Substack<Icon name="external" size={18} /></a>
+        </div>
+        <p class="business">{t.business}<a href={links.kotliSharp}>{t.businessLink}</a></p>
+        <footer>© 2026 Fuki Sato</footer>
       </div>
-      <p class="business">{t.business}<a href={links.kotliSharp}>{t.businessLink}</a></p>
     </section>
   </main>
-
-  <footer class="wrap foot">© 2026 Fuki Sato</footer>
 
   <nav class="dock" aria-label={t.navLabel}>
     <span class="pane"></span>
@@ -160,6 +146,7 @@ const rimColors = ['#F4512C', '#FFB300', '#0FA3A3', '#2B5FB3'];
 </Base>
 
 <script>
-  import { startWind } from '../scripts/wind';
-  startWind();
+  import { start } from '../scripts/stage';
+  // 途中で失敗したら、動きのないふつうのページに戻す
+  start().catch(() => document.documentElement.classList.remove('is-live', 'is-ready'));
 </script>

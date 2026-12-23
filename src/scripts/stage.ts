@@ -1,0 +1,352 @@
+/**
+ * ガラスの振り付け。同じ7枚が、スクロールに合わせて姿を変える。
+ *   吊られる（ヒーロー）→ 作品のパネルに組み上がる → 車輪になって年を転がる → 車輪のまま休む → また吊られる（連絡）
+ * それぞれの姿は「いまの DOM の枠の位置」から決め、あいだは1枚ずつ時間をずらして飛ばす。
+ */
+import { COUNT, createGlass, type Ink, type Pose, type Wheel } from './glass';
+import { createPendulums } from './pendulum';
+
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const ease = (t: number) => { const x = clamp(t); return x * x * x * (x * (x * 6 - 15) + 10); };
+
+// 吊る場所。[横位置, 紐の長さ, 幅, 高さ]。手前から順
+const WIDE = [[0.6, 0.12, 0.082, 0.56], [0.13, 0.07, 0.09, 0.5], [0.695, 0.03, 0.098, 0.42], [0.225, 0.19, 0.074, 0.48], [0.865, 0.06, 0.09, 0.54], [0.395, 0.2, 0.066, 0.4], [0.48, 0.03, 0.074, 0.32]];
+const TALL = [[0.6, 0.1, 0.14, 0.3], [0.13, 0.05, 0.16, 0.24], [0.77, 0.03, 0.17, 0.2], [0.33, 0.13, 0.13, 0.3], [0.91, 0.08, 0.15, 0.36], [0.45, 0.03, 0.12, 0.16], [0.02, 0.15, 0.13, 0.26]];
+
+export async function start() {
+  const root = document.documentElement;
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const all = <T extends HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
+  if (!root.classList.contains('is-live')) return;
+  const canvas = $<HTMLCanvasElement>('#glass');
+  const glass = createGlass(canvas);
+  if (!glass) { root.classList.remove('is-live'); return; }
+
+  const hero = $('#hero'), worksEl = $('#works'), pathEl = $('#path'), contact = $('#contact');
+  const panel = $('#panel'), wheelA = $('#wheel-a'), wheelB = $('#wheel-b');
+  const workEls = all('.work'), workBtns = all<HTMLButtonElement>('.work-nav button'), stepEls = all('.step');
+  const yearEls = all('.year');
+  const swing = createPendulums();
+  const { hand } = swing;
+
+  let W = 0, H = 0, scale = 1, ratio = 1, best = 1;
+  let breeze = true, gust = 0, lastY = scrollY, smoothY = scrollY;
+  let from = 0, now = 0;
+  let spin = 0, spinV = 0;
+  let intro = -0.35;
+
+  // ---- 見出しの文字を1つずつ吊る。風が来たように、順に揺れて止まる ----
+  all('[data-swing]').forEach((el) => {
+    const text = el.textContent ?? '';
+    el.setAttribute('aria-label', text);
+    el.innerHTML = '';
+    let i = 0;
+    text.split(/(\s+)/).forEach((word) => {
+      const w = document.createElement('span');
+      w.className = /[a-z]/i.test(word) ? 'wd' : '';
+      w.ariaHidden = 'true';
+      [...word].forEach((c) => {
+        const s = document.createElement('span');
+        s.className = 'ch';
+        s.style.setProperty('--i', String(i++));
+        s.textContent = c;
+        w.append(c.trim() ? s : c);
+      });
+      el.append(w);
+    });
+  });
+  const seen = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), { threshold: 0.6 });
+  all('h2[data-swing]').forEach((el) => seen.observe(el));
+
+  // ---- 文字を絵にする（ガラス越しに曲げるため）。DOM と同じ場所・同じ書体で描く ----
+  interface Sheet extends Ink { px: number; py: number }
+  const sheet = (el: HTMLElement, old?: Sheet): Sheet => {
+    const cs = getComputedStyle(el), o = el.getBoundingClientRect(), pad = 24;
+    const q = Math.min(devicePixelRatio || 1, 2, 4000 / (o.width + pad * 2));
+    const c = document.createElement('canvas');
+    c.width = Math.ceil((o.width + pad * 2) * q); c.height = Math.ceil((o.height + pad * 2) * q);
+    const g = c.getContext('2d')!;
+    g.scale(q, q);
+    g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    if ('letterSpacing' in g) g.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+    const lines = el.querySelectorAll<HTMLElement>('.line');
+    (lines.length ? [...lines] : [el]).forEach((l) => {
+      const r = l.getBoundingClientRect(), m = g.measureText('永');
+      const lead = (r.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
+      g.fillText(l.textContent ?? '', r.left - o.left + pad, r.top - o.top + pad + lead + m.fontBoundingBoxAscent);
+    });
+    return { tex: glass.texture(c, old?.tex), px: o.left - pad, py: o.top + scrollY - pad, x: 0, y: 0, w: o.width + pad * 2, h: o.height + pad * 2 };
+  };
+  let nameInk: Sheet, contactInk: Sheet, yearInks: Sheet[] = [];
+
+  // ---- 作品の画面を、パネル1枚の絵に組む ----
+  let pics: WebGLTexture[] = [];
+  const imgs = workEls.map((w) => [...w.querySelectorAll('img')]);
+  const compose = () => {
+    const r = panel.getBoundingClientRect(), q = Math.min(devicePixelRatio || 1, 2);
+    pics = imgs.map((set, k) => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(r.width * q); c.height = Math.round(r.height * q);
+      const g = c.getContext('2d')!;
+      g.scale(q, q);
+      const gap = r.width * 0.035, aspect = 585 / 1144;
+      const h = Math.min(r.height * 0.93, (r.width * 0.94 - gap * (set.length - 1)) / set.length / aspect), w = h * aspect;
+      set.forEach((im, i) => {
+        if (!im.naturalWidth) return;
+        const x = (r.width - w * set.length - gap * (set.length - 1)) / 2 + i * (w + gap), y = (r.height - h) / 2;
+        g.save();
+        g.beginPath();
+        g.roundRect(x, y, w, h, w * 0.1);
+        g.shadowColor = 'rgba(19,38,59,.35)'; g.shadowBlur = 26 * q; g.shadowOffsetY = 12 * q;
+        g.fillStyle = '#fff'; g.fill();
+        g.shadowColor = 'transparent';
+        g.clip();
+        g.drawImage(im, x, y, w, h);
+        g.restore();
+      });
+      return glass.texture(c, pics[k]);
+    });
+  };
+
+  const tall = () => W < 900 && H > W;
+  const layout = () => {
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    scale = tall() ? 0.72 : clamp(W / 1440, 0.7, 1.35);
+    best = Math.min(devicePixelRatio || 1, W < 900 ? 2 : 1.5);
+    ratio = Math.min(ratio === 1 ? best : ratio, best);
+    glass.resize(ratio, scale);
+    swing.layout(tall() ? TALL : WIDE, W, H, scrollY < H * 0.5);
+    nameInk = sheet($('#name'), nameInk);
+    contactInk = sheet($('#contact-t'), contactInk);
+    yearInks = yearEls.map((el, i) => sheet(el, yearInks[i]));
+    compose();
+  };
+
+  // 左から何枚目のパネルになるか。吊ってある横の並び順のまま組むと、飛ぶ道が交わらない
+  const slots = WIDE.map((s) => WIDE.filter((o) => o[0] < s[0]).length);
+  // パネルの1枚ずつの回転。0 が正面で、めくるたびに半回転ぶん戻ってくる
+  const flips = Array.from({ length: COUNT }, () => ({ a: 0, v: 0, wait: 0, turn: 0 }));
+  const show = (k: number) => {
+    if (k === now) return;
+    const dir = k > now ? 1 : -1;
+    from = now; now = k;
+    flips.forEach((f, i) => { f.wait = (dir > 0 ? slots[i] : COUNT - 1 - slots[i]) * 0.075; f.turn = dir; });
+    workEls.forEach((el, i) => el.classList.toggle('is-now', i === k));
+    workBtns.forEach((b, i) => (i === k ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+  };
+  workBtns.forEach((b, k) => b.addEventListener('click', () => {
+    const range = worksEl.offsetHeight - innerHeight;
+    scrollTo({ top: worksEl.offsetTop + (range * (k + 0.5)) / workBtns.length, behavior: 'smooth' });
+  }));
+
+  // ---- 音：最初は止めてある ----
+  let audio: AudioContext | undefined, soundOn = false;
+  const notes = [1318.5, 1480, 1760, 1975.5, 2217.5, 2637, 2960];
+  const chime = (i: number, power: number) => {
+    if (!soundOn || !audio || power < 0.05) return;
+    const t = audio.currentTime;
+    [[1, 1, 2.4], [2.76, 0.35, 1.1], [5.4, 0.12, 0.5]].forEach(([r, g, len]) => {
+      const o = audio!.createOscillator(), v = audio!.createGain();
+      o.frequency.value = notes[i] * r;
+      v.gain.setValueAtTime(clamp(power, 0.15, 1) * g * 0.09, t);
+      v.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(v).connect(audio!.destination);
+      o.start(t); o.stop(t + len);
+    });
+  };
+  const setButton = (b: HTMLButtonElement, on: boolean) => {
+    b.classList.toggle('is-on', on);
+    b.title = (on ? b.dataset.on : b.dataset.off)!;
+    b.setAttribute('aria-label', b.title);
+  };
+  const windBtn = $<HTMLButtonElement>('#wind'), soundBtn = $<HTMLButtonElement>('#sound');
+  windBtn.addEventListener('click', () => { breeze = !breeze; setButton(windBtn, breeze); });
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    if (soundOn) { audio ??= new AudioContext(); void audio.resume(); }
+    setButton(soundBtn, soundOn);
+    soundBtn.setAttribute('aria-pressed', String(soundOn));
+    chime(3, 1);
+  });
+
+  // ---- 手。押すと押した向きへ動き、つまむと付いてきて、離すと振れる ----
+  let frameTop = 0; // 吊ってある区画の上端（画面の座標）
+  let hanging = true, lastMove = 0;
+  const onUI = (e: Event) => (e.target as Element).closest?.('a, button');
+  addEventListener('pointermove', (e) => {
+    const t = performance.now(), dt = clamp((t - lastMove) / 1000, 0.004, 0.05);
+    lastMove = t;
+    const x = e.clientX, y = e.clientY - frameTop, px = hand.x, py = hand.y;
+    const cap = H * 2.4, k = 0.6;
+    hand.vx = mix(hand.vx, clamp((x - px) / dt, -cap, cap), k); hand.vy = mix(hand.vy, clamp((y - py) / dt, -cap, cap), k);
+    hand.x = x; hand.y = y;
+    if (hanging && hand.grab < 0 && e.pointerType === 'mouse') {
+      // 速く動かしても素通りしないよう、通った道の上で当たりを見る
+      for (let n = 1; n <= 6; n++) {
+        const i = swing.hit(mix(px, x, n / 6), mix(py, y, n / 6));
+        if (i < 0) continue;
+        if (!hand.touch.has(i)) chime(i, Math.hypot(hand.vx, hand.vy) / cap);
+        hand.touch.set(i, 0.05);
+      }
+      canvas.style.cursor = '';
+      document.body.classList.toggle('can-grab', !onUI(e) && swing.hit(x, y) >= 0);
+    }
+    // 組み上がったパネルも、なでると波打つ
+    const r = panel.getBoundingClientRect();
+    if (!hanging && y + frameTop > r.top && y + frameTop < r.bottom && x > r.left && x < r.right) {
+      const s = Math.floor(((x - r.left) / r.width) * COUNT), i = slots.indexOf(s);
+      if (i >= 0) flips[i].v += clamp(e.movementX, -30, 30) * 0.16;
+    }
+  }, { passive: true });
+  addEventListener('pointerdown', (e) => {
+    hand.x = e.clientX; hand.y = e.clientY - frameTop; hand.vx = hand.vy = 0; lastMove = performance.now();
+    if (!hanging || onUI(e) || e.button) return;
+    const i = swing.hit(hand.x, hand.y, e.pointerType === 'mouse' ? 0 : 10);
+    if (i < 0) return;
+    const p = swing.list[i], c = swing.pose(p);
+    hand.at = clamp((hand.x - c.x) * Math.sin(c.a) + (hand.y - c.y) * Math.cos(c.a), -p.hh, p.hh);
+    hand.grab = i;
+    p.yawV += ((hand.x - c.x) / p.hw) * 2.2;
+    document.body.classList.add('is-grab');
+    chime(i, 0.6);
+  });
+  // 文字の選択や画像のドラッグが始まると、つまんだ手が切れてしまう
+  addEventListener('mousedown', (e) => { if (hand.grab >= 0) e.preventDefault(); });
+  addEventListener('dragstart', (e) => { if (hand.grab >= 0) e.preventDefault(); });
+  const release = () => { hand.grab = -1; document.body.classList.remove('is-grab'); };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+
+  // ---- 7枚の姿 ----
+  const stagger = (t: number, i: number, order: number[]) => ease((t * 1.55 - (order[i] / (COUNT - 1)) * 0.55));
+  const blend = (a: Pose, b: Pose, t: number, i: number, turns: number): Pose => {
+    if (t <= 0) return a;
+    if (t >= 1) return b;
+    // まっすぐ飛ばず、風にあおられて弧を描く
+    const lift = Math.sin(t * Math.PI);
+    return {
+      x: mix(a.x, b.x, t) + lift * W * 0.05 * Math.sin(i * 2.4), y: mix(a.y, b.y, t) - lift * H * (0.07 + 0.05 * Math.cos(i * 1.7)),
+      hw: mix(a.hw, b.hw, t), hh: mix(a.hh, b.hh, t), a: mix(a.a, b.a, t) + lift * 0.5 * Math.sin(i * 1.3 + 1),
+      yaw: mix(a.yaw, b.yaw, t) + t * Math.PI * 2 * turns, radius: mix(a.radius, b.radius, t),
+      print: b.print * clamp((t - 0.72) / 0.28) + a.print * clamp(1 - t / 0.25), to: t > 0.5 ? b.to : a.to,
+      ax: a.cord ? a.ax : b.ax, ay: a.cord ? a.ay : b.ay, cord: a.cord * clamp(1 - t * 12) + b.cord * clamp((t - 0.8) / 0.2),
+    };
+  };
+  const hung = (i: number, top: number): Pose => {
+    const p = swing.list[i], c = swing.pose(p);
+    return { x: c.x, y: c.y + top, hw: p.hw, hh: p.hh, a: c.a, yaw: p.yaw, radius: 13 * scale, print: 0, to: true, ax: p.ax, ay: top, cord: 1 };
+  };
+  const slat = (i: number, r: DOMRect): Pose => {
+    const f = flips[i], w = r.width / COUNT;
+    return { x: r.left + w * (slots[i] + 0.5), y: r.top + r.height / 2, hw: w / 2 - 0.5, hh: r.height / 2, a: 0, yaw: f.a, radius: 5 * scale, print: 1, to: Math.abs(f.a) < Math.PI / 2 && f.wait <= 0, ax: 0, ay: 0, cord: 0 };
+  };
+  const spokeOf = (i: number, w: Wheel): Pose => {
+    const a = w.a + (slots[i] * Math.PI * 2) / COUNT, mid = w.r * 0.6;
+    return { x: w.x + Math.sin(a) * mid, y: w.y + Math.cos(a) * mid, hw: w.r * 0.088, hh: w.r * 0.33, a, yaw: Math.sin(a * 1 + 0.6) * 0.22, radius: 12 * scale, print: 0, to: true, ax: 0, ay: 0, cord: 0 };
+  };
+  const rev = slots.map((s) => COUNT - 1 - s);
+
+  let slow = 0, frames = 0, last = performance.now(), stepNow = 0;
+  const frame = (t: number) => {
+    requestAnimationFrame(frame);
+    if (document.hidden) { last = t; return; }
+    const raw = (t - last) / 1000, dt = clamp(raw, 0.001, 0.05);
+    last = t;
+    // 重い端末では、描く細かさを自動で下げる
+    if (raw < 0.2) { slow = mix(slow, raw, 0.05); frames++; }
+    if (frames > 90 && slow > 0.024 && ratio > 0.75) { ratio = Math.max(0.75, ratio * 0.82); frames = 0; glass.resize(ratio, scale); }
+
+    const y = scrollY, dy = (y - lastY) / dt;
+    lastY = y;
+    smoothY = mix(smoothY, y, 1 - Math.exp(-dt * 9));
+    if (Math.abs(y - smoothY) > H * 4) smoothY = y;
+    gust = mix(gust, clamp(Math.abs(dy) / H, 0, 3) * 0.75, 1 - Math.exp(-dt * 5));
+    if (t - lastMove > 50) { hand.vx *= 0.8; hand.vy *= 0.8; }
+    intro = Math.min(intro + dt * 0.95, 1.4);
+
+    const vh = innerHeight;
+    const wTop = worksEl.offsetTop, wEnd = wTop + worksEl.offsetHeight - vh;
+    const pTop = pathEl.offsetTop, pEnd = pTop + pathEl.offsetHeight - vh, cTop = contact.offsetTop;
+    const rA = wheelA.getBoundingClientRect(), rB = wheelB.getBoundingClientRect(), rP = panel.getBoundingClientRect();
+    const restAt = Math.max(pEnd + vh * 0.6, rB.top + y + rB.height / 2 - vh / 2);
+
+    const tSlat = (smoothY - vh * 0.12) / (wTop - vh * 0.12);
+    const tWheel = (smoothY - wEnd - vh * 0.04) / (pTop - wEnd - vh * 0.04);
+    const tRest = ease((smoothY - pEnd) / (restAt - pEnd));
+    const tHang = (smoothY - (cTop - vh * 1.05)) / (vh * 0.95);
+    const end = tHang > 0;
+    frameTop = (end ? contact : hero).getBoundingClientRect().top;
+    hanging = end ? tHang > 0.85 : tSlat < 0.12;
+    if (!hanging) { if (hand.grab >= 0) release(); document.body.classList.remove('can-grab'); }
+
+    // 作品の切り替え
+    if (smoothY > wTop - vh && smoothY < pTop) show(clamp(Math.floor(((y - wTop) / (wEnd - wTop)) * workEls.length), 0, workEls.length - 1));
+    flips.forEach((f) => {
+      if (f.turn) { f.wait -= dt; if (f.wait <= 0) { f.a = -Math.PI * f.turn + f.a; f.turn = 0; f.wait = 0; } }
+      for (let n = 0; n < 4; n++) { f.v += (-f.a * 52 - f.v * 8.2) * (dt / 4); f.a += f.v * (dt / 4); }
+    });
+
+    // 年を転がる車輪。進んだ距離と回った角度が、すべらずに合う
+    const n = stepEls.length, s = clamp((smoothY - pTop) / (pEnd - pTop)) * (n - 1);
+    const k = Math.min(Math.floor(s), n - 2), at = k + ease((s - k - 0.2) / 0.6);
+    const gap = W;
+    if (Math.round(at) !== stepNow) { stepNow = Math.round(at); stepEls.forEach((el, i) => el.classList.toggle('is-now', i === stepNow)); }
+    const rad = (r: DOMRect) => Math.min(r.width, r.height) / 2;
+    if (tHang <= 0) { spinV = mix(spinV, (breeze ? 0.12 : 0) + clamp(dy / H, -3, 3) * 1.6, 1 - Math.exp(-dt * 2)); if (tRest > 0) spin += spinV * dt; }
+    const wheel: Wheel = {
+      x: mix(rA.left + rA.width / 2, rB.left + rB.width / 2, tRest), y: mix(rA.top + rA.height / 2, rB.top + rB.height / 2, tRest),
+      r: mix(rad(rA), rad(rB), tRest), a: -(at * gap) / Math.max(rad(rA), 1) - spin,
+      on: clamp((tWheel - 0.55) / 0.45) * clamp(1 - tHang * 3), road: clamp((tWheel - 0.8) * 5) * clamp(1 - tRest * 5),
+    };
+    const settle = Math.round(wheel.a / (Math.PI * 2)) * Math.PI * 2;
+
+    if (!end ? smoothY < wTop : true) swing.step(dt, breeze ? 1 : 0, gust);
+
+    const poses = swing.list.map((_, i) => {
+      if (!end) {
+        let p = hung(i, frameTop);
+        const a = stagger(tSlat, i, slots), b = stagger(tWheel, i, slots);
+        if (a > 0) p = blend(p, slat(i, rP), a, i, i % 2 ? 1 : -1);
+        if (b > 0) p = blend(p, spokeOf(i, wheel), b, i, i % 2 ? -1 : 1);
+        return p;
+      }
+      const w = spokeOf(i, wheel);
+      w.a -= settle;
+      return blend(w, hung(i, frameTop), stagger(tHang, i, rev), i, i % 2 ? 1 : -1);
+    });
+
+    // 画面に出ている文字だけを渡す
+    const inks: Ink[] = [];
+    const place = (o: Sheet, dx = 0, reveal?: number) => { const q = { ...o, x: o.px + dx, y: o.py - y, reveal }; if (q.y < H && q.y + q.h > 0 && q.x < W && q.x + q.w > 0) inks.push(q); };
+    if (y < H * 1.2) place(nameInk, 0, intro);
+    else if (y > pTop - vh && y < pEnd + vh) yearInks.forEach((o, i) => { const q = { ...o, x: o.px + (i - at) * gap, y: yearEls[i].getBoundingClientRect().top - 24 }; if (Math.abs(i - at) < 0.999) inks.push(q); });
+    else place(contactInk);
+
+    glass.draw(poses, wheel, inks.slice(0, 2), [pics[from], pics[now]], slots);
+  };
+
+  await Promise.race([
+    Promise.all([
+      document.fonts.load('100 100px "IBM Plex Sans JP"', all('[data-ink]').map((e) => e.textContent).join('')),
+      document.fonts.ready,
+    ]),
+    new Promise((r) => setTimeout(r, 4000)),
+  ]);
+  layout();
+  root.classList.add('is-ready');
+  requestAnimationFrame((t) => { last = t; frame(t); });
+
+  imgs.flat().forEach((im) => { im.loading = 'eager'; });
+  void Promise.all(imgs.flat().map((im) => im.decode().catch(() => {}))).then(compose);
+
+  // スマホのアドレス欄の出入りくらいの高さの変化では、組み直さない
+  let lw = W, lh = H, timer = 0;
+  addEventListener('resize', () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      if (canvas.clientWidth === lw && Math.abs(canvas.clientHeight - lh) < 140) return;
+      layout(); lw = W; lh = H;
+    }, 120);
+  });
+}

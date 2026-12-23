@@ -19,8 +19,6 @@ export const links = {
 };
 
 export interface Work {
-  /** 色ガラスの名前。global.css の [data-glass] と対応する */
-  glass: 'shu' | 'ai' | 'yamabuki' | 'asagi';
   name: Text;
   lead: Text;
   body: Text;
@@ -32,7 +30,6 @@ export interface Work {
 /** 載せる作品。掲載には関係者の同意が要る（公式サイト kotli-sharp.jp の決まりと同じ） */
 export const works: Work[] = [
   {
-    glass: 'shu',
     name: { ja: 'たびあて', en: 'Tabiate' },
     lead: { ja: '日本の町を旅して、スタンプ帳に集めていくゲーム。', en: 'A game about travelling Japan, one town stamp at a time.' },
     body: {
@@ -47,7 +44,6 @@ export const works: Work[] = [
     linkLabel: { ja: '紹介サイトを開く', en: 'Open the preview site' },
   },
   {
-    glass: 'ai',
     name: { ja: 'こくさんぽ', en: 'Kokusanpo' },
     lead: { ja: '国産のつくり手を、毎週10社ずつ訪ねる読みもの。', en: 'A weekly read that visits ten makers in Japan.' },
     body: {
@@ -62,7 +58,6 @@ export const works: Work[] = [
     linkLabel: { ja: 'サイトを開く', en: 'Open the site' },
   },
   {
-    glass: 'yamabuki',
     name: { ja: 'ことり英語', en: 'Kotli English' },
     lead: { ja: '5回つくり直して、ようやく形になった英単語アプリ。', en: 'A vocabulary app that took five rewrites to get right.' },
     body: {
@@ -74,7 +69,6 @@ export const works: Work[] = [
     linkLabel: { ja: 'アプリを開く', en: 'Open the app' },
   },
   {
-    glass: 'asagi',
     name: { ja: 'もじふる', en: 'Mojifuru' },
     lead: { ja: 'ひらがなが降ってくる、ことばのゲーム。', en: 'A word game where hiragana rain from the sky.' },
     body: {
@@ -95,10 +89,10 @@ export const otherWorks: { name: Text; note: Text; url: string }[] = [
 ];
 
 /** 歩み。実際の順番なので年で並べる */
-export const steps: { year: Text; title: Text; body: Text; gold?: boolean }[] = [
+export const steps: { year: Text; title: Text; body: Text; top?: boolean }[] = [
   { year: { ja: '2017', en: '2017' }, title: { ja: '未経験で入社', en: 'Starting from zero' }, body: { ja: '大分工業高校を出て、トヨタ自動車へ。Linux、Windows Server、Cisco を一から学ぶ。', en: 'Joined Toyota Motor from Oita Technical High School. Learned Linux, Windows Server and Cisco from scratch.' } },
   { year: { ja: '2018–19', en: '2018–19' }, title: { ja: 'ネットワークで日本一', en: 'National champion in networks' }, body: { ja: '技能五輪全国大会 ITネットワークシステム管理。第56回で銅、第57回で金。', en: 'National Skills Competition, IT Network Systems Administration. Bronze at the 56th, gold at the 57th.' } },
-  { year: { ja: '2020–22', en: '2020–22' }, title: { ja: 'プログラミングで\u200b世界一', en: 'World champion in software' }, body: { ja: '技能五輪国際大会（WorldSkills 2022）IT Software Solutions for Business 職種で優勝。はじめてのプログラミングから3年、1日およそ10時間の訓練。', en: 'Gold in IT Software Solutions for Business at WorldSkills 2022. Three years after first learning to code, at about ten hours a day.' }, gold: true },
+  { year: { ja: '2020–22', en: '2020–22' }, title: { ja: 'プログラミングで世界一', en: 'World champion in software' }, body: { ja: '技能五輪国際大会（WorldSkills 2022）IT Software Solutions for Business 職種で優勝。はじめてのプログラミングから3年、1日およそ10時間の訓練。', en: 'Gold in IT Software Solutions for Business at WorldSkills 2022. Three years after first learning to code, at about ten hours a day.' }, top: true },
   { year: { ja: '2023–24', en: '2023–24' }, title: { ja: '教える側へ', en: 'Coaching the next team' }, body: { ja: '技能五輪の専任指導者として、日本代表と全国大会の選手を育てる。', en: 'Full-time WorldSkills trainer for national and international competitors.' } },
   { year: { ja: '2025', en: '2025' }, title: { ja: '工場を見守る仕組み', en: 'Watching over factories' }, body: { ja: '工場の原動力を監視する SCADA システムを開発。', en: 'Built SCADA systems that monitor factory utilities.' } },
   { year: { ja: '2026', en: '2026' }, title: { ja: '現場のAIの土台', en: 'Foundations for shop-floor AI' }, body: { ja: '製造現場のAIプラットフォームで、インフラの設計と開発を担当。', en: 'Designing and building the infrastructure of an AI platform for manufacturing.' } },
@@ -120,20 +114,20 @@ export const ui = {
     navLabel: 'メニュー',
     otherLang: 'English',
     heroLead: '風に揺れて、光に輝く。そんなものを、コードでつくっています。',
-    heroHint: 'ガラスのそばを通ると、風が起きます。',
+    heroHint: 'ガラスは、押したり、つまんだりできます。',
     seeWorks: '作品を見る',
     windStop: '風を止める', windStart: '風を吹かせる', soundOn: 'ガラスの音を出す', soundOff: 'ガラスの音を止める',
-    works: 'つくったもの', others: 'ほかにも、いろいろ',
+    works: 'つくったもの', worksNav: '作品を選ぶ', others: 'ほかにも、いろいろ',
     path: '歩み', pathLead: 'プログラミング未経験から、3年で世界一へ。',
     pathOfficial: '技能五輪国際大会（WorldSkills 2022）IT Software Solutions for Business 職種 優勝',
     likes: '好きなもの',
     likeItems: [
-      { h: '自転車', p: '競技を始めて10年ほど。ホイールは自分の手で組みます。この車輪は、愛用と同じ28本のスポーク。ページを動かすと、風を受けて回ります。' },
+      { h: '自転車', p: '競技を始めて10年ほど。ホイールは自分の手で組みます。この車輪のスポークは、愛用と同じ28本。ページを動かすと、風を受けて回ります。' },
       { h: '大分', p: 'ふるさとです。離れて暮らすいまも、大好きな場所です。' },
       { h: '書くこと', p: '「速さと品質は、反対の言葉ではない」。技能五輪で学んだことを、英語の連載 The Craft of Code に書いています。', link: { href: links.substack, label: '連載を読む' } },
     ],
     tools: '使う道具',
-    contact: '風のたよりを、どうぞ。',
+    contact: ['風のたよりを、', 'どうぞ。'],
     contactLead: '作品の感想、技能五輪のこと、一緒につくりたいもの。どれも歓迎です。',
     mail: 'メールを書く', business: 'ホームページやアプリ制作のご依頼は、屋号「ことり#」で承っています。', businessLink: 'ことり#のサイトを開く',
     notFound: 'このページは、風に飛ばされたようです。', back: 'トップへ戻る',
@@ -146,10 +140,10 @@ export const ui = {
     navLabel: 'Menu',
     otherLang: '日本語',
     heroLead: 'My name is written with the characters for wind and shine. I write code that tries to do both.',
-    heroHint: 'Move past the glass and you will stir a breeze.',
+    heroHint: 'Push the glass, or grab it and let go.',
     seeWorks: 'See the works',
     windStop: 'Stop the wind', windStart: 'Let the wind blow', soundOn: 'Turn on the glass chimes', soundOff: 'Turn off the glass chimes',
-    works: 'Things I made', others: 'And a few more',
+    works: 'Things I made', worksNav: 'Choose a work', others: 'And a few more',
     path: 'The path so far', pathLead: 'From never having coded to world champion in three years.',
     pathOfficial: 'Gold medal, IT Software Solutions for Business, WorldSkills Competition 2022',
     likes: 'Things I like',
@@ -159,7 +153,7 @@ export const ui = {
       { h: 'Writing', p: 'Speed and quality are not opposites. I write about what WorldSkills taught me in The Craft of Code.', link: { href: links.substack, label: 'Read the newsletter' } },
     ],
     tools: 'Tools I use',
-    contact: 'Send word on the wind.',
+    contact: ['Send word', 'on the wind.'],
     contactLead: 'Thoughts on the works, questions about WorldSkills, something to build together: all welcome.',
     mail: 'Write an email', business: 'For website and app commissions in Japan, I work as Kotli# (ことり#).', businessLink: 'Open the Kotli# site',
     notFound: 'The wind seems to have carried this page away.', back: 'Back to the top',
