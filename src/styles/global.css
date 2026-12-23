@@ -71,6 +71,9 @@ h3, .path-lead, .work-lead, .hero-lead { word-break: auto-phrase; text-wrap: bal
 .icon-btn:active { box-shadow: inset 3px 3px 8px var(--sh-d), inset -3px -3px 8px var(--sh-l); }
 .icon-btn .when-on, .icon-btn.is-on .when-off { display: none; }
 .icon-btn.is-on .when-on { display: block; }
+/* 音のボタン：消えているあいだは斜線を引く（スマホでは説明の吹き出しが出ないため、形で伝える） */
+#sound { position: relative; }
+#sound:not(.is-on)::after { content: ''; position: absolute; left: 50%; top: 50%; width: 28px; height: 1.6px; margin: -0.8px 0 0 -14px; border-radius: 1px; background: currentColor; box-shadow: 0 2px 0 rgb(226 239 250); rotate: 45deg; }
 
 /* DOM 側のガラス（メニューだけ） */
 .pane {

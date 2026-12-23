@@ -146,19 +146,33 @@ export async function start() {
   let at = 0, atV = 0;
 
   // ---- 音：最初は止めてある ----
-  let audio: AudioContext | undefined, soundOn = false;
+  let audio: AudioContext | undefined, out: AudioNode | undefined, soundOn = false;
   const notes = [1318.5, 1480, 1760, 1975.5, 2217.5, 2637, 2960];
+  /** iPhone は、マナーモード中だと Web の効果音を消す。自分でボタンを押した人には、音楽と同じ扱いで鳴らす */
+  const session = (type: string) => { const n = navigator as Navigator & { audioSession?: { type: string } }; if (n.audioSession) n.audioSession.type = type; };
+  const wake = async () => {
+    if (!audio) {
+      audio = new AudioContext();
+      // 続けて鳴っても割れないように、まとめて抑える
+      out = audio.createDynamicsCompressor();
+      out.connect(audio.destination);
+    }
+    // 電話や別のアプリから戻ると止まっていることがあるので、触れるたびに確かめる
+    if (audio.state !== 'running') await audio.resume();
+  };
   const chime = (i: number, power: number) => {
-    if (!soundOn || !audio || power < 0.05) return;
-    const t = audio.currentTime;
-    [[1, 1, 2.4], [2.76, 0.35, 1.1], [5.4, 0.12, 0.5]].forEach(([r, g, len]) => {
-      const o = audio!.createOscillator(), v = audio!.createGain();
-      o.frequency.value = notes[i] * r;
-      v.gain.setValueAtTime(clamp(power, 0.15, 1) * g * 0.09, t);
-      v.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      o.connect(v).connect(audio!.destination);
-      o.start(t); o.stop(t + len);
-    });
+    if (!soundOn || power < 0.02) return;
+    void wake().then(() => {
+      const t = audio!.currentTime + 0.005, loud = clamp(Math.sqrt(power), 0.35, 1) * 0.3;
+      [[1, 1, 2.4], [2.76, 0.35, 1.1], [5.4, 0.12, 0.5]].forEach(([r, g, len]) => {
+        const o = audio!.createOscillator(), v = audio!.createGain();
+        o.frequency.value = notes[i] * r;
+        v.gain.setValueAtTime(loud * g, t);
+        v.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(v).connect(out!);
+        o.start(t); o.stop(t + len);
+      });
+    }).catch(() => {});
   };
   const setButton = (b: HTMLButtonElement, on: boolean) => {
     b.classList.toggle('is-on', on);
@@ -169,7 +183,8 @@ export async function start() {
   windBtn.addEventListener('click', () => { breeze = !breeze; setButton(windBtn, breeze); });
   soundBtn.addEventListener('click', () => {
     soundOn = !soundOn;
-    if (soundOn) { audio ??= new AudioContext(); void audio.resume(); }
+    session(soundOn ? 'playback' : 'auto');
+    if (!soundOn) void audio?.suspend();
     setButton(soundBtn, soundOn);
     soundBtn.setAttribute('aria-pressed', String(soundOn));
     chime(3, 1);
@@ -179,49 +194,76 @@ export async function start() {
   let frameTop = 0; // 吊ってある区画の上端（画面の座標）
   let hanging = true, lastMove = 0;
   const onUI = (e: Event) => (e.target as Element).closest?.('a, button');
-  addEventListener('pointermove', (e) => {
+  /** 手（マウス・指）が動いた。通り道にあるガラスを押す */
+  const moveHand = (cx: number, cy: number, pad: number) => {
     const t = performance.now(), dt = clamp((t - lastMove) / 1000, 0.004, 0.05);
     lastMove = t;
-    const x = e.clientX, y = e.clientY - frameTop, px = hand.x, py = hand.y;
+    const x = cx, y = cy - frameTop, px = hand.x, py = hand.y;
     const cap = H * 2.4, k = 0.6;
     hand.vx = mix(hand.vx, clamp((x - px) / dt, -cap, cap), k); hand.vy = mix(hand.vy, clamp((y - py) / dt, -cap, cap), k);
     hand.x = x; hand.y = y;
-    if (hanging && hand.grab < 0 && e.pointerType === 'mouse') {
+    if (hanging) {
       // 速く動かしても素通りしないよう、通った道の上で当たりを見る
-      for (let n = 1; n <= 6; n++) {
-        const i = swing.hit(mix(px, x, n / 6), mix(py, y, n / 6));
-        if (i < 0) continue;
+      for (let n = 1; n <= 8; n++) {
+        const i = swing.hit(mix(px, x, n / 8), mix(py, y, n / 8), pad);
+        if (i < 0 || i === hand.grab) continue;
         if (!hand.touch.has(i)) chime(i, Math.hypot(hand.vx, hand.vy) / cap);
         hand.touch.set(i, 0.05);
       }
-      canvas.style.cursor = '';
-      document.body.classList.toggle('can-grab', !onUI(e) && swing.hit(x, y) >= 0);
+      return;
     }
     // 組み上がったパネルも、なでると波打つ
     const r = panel.getBoundingClientRect();
-    if (!hanging && y + frameTop > r.top && y + frameTop < r.bottom && x > r.left && x < r.right) {
-      const s = Math.floor(((x - r.left) / r.width) * COUNT), i = slots.indexOf(s);
-      if (i >= 0) flips[i].v += clamp(e.movementX, -30, 30) * 0.16;
+    if (cy > r.top && cy < r.bottom && x > r.left && x < r.right) {
+      const i = slots.indexOf(Math.floor(((x - r.left) / r.width) * COUNT));
+      if (i >= 0) flips[i].v += clamp(x - px, -30, 30) * 0.16;
     }
-  }, { passive: true });
-  addEventListener('pointerdown', (e) => {
-    hand.x = e.clientX; hand.y = e.clientY - frameTop; hand.vx = hand.vy = 0; lastMove = performance.now();
-    if (!hanging || onUI(e) || e.button) return;
-    const i = swing.hit(hand.x, hand.y, e.pointerType === 'mouse' ? 0 : 10);
+  };
+  /** 手を置いた。ガラスの上なら、つまむ */
+  const putHand = (e: Event, cx: number, cy: number, pad: number) => {
+    hand.x = cx; hand.y = cy - frameTop; hand.vx = hand.vy = 0; lastMove = performance.now();
+    if (!hanging || onUI(e)) return;
+    const i = swing.hit(hand.x, hand.y, pad);
     if (i < 0) return;
     const p = swing.list[i], c = swing.pose(p);
     hand.at = clamp((hand.x - c.x) * Math.sin(c.a) + (hand.y - c.y) * Math.cos(c.a), -p.hh, p.hh);
     hand.grab = i;
-    p.yawV += ((hand.x - c.x) / p.hw) * 2.2;
+    p.yawV += clamp((hand.x - c.x) / p.hw, -1, 1) * 2.2;
     document.body.classList.add('is-grab');
     chime(i, 0.6);
-  });
+  };
+  const release = () => { hand.grab = -1; document.body.classList.remove('is-grab'); };
+
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    moveHand(e.clientX, e.clientY, 0);
+    document.body.classList.toggle('can-grab', hanging && hand.grab < 0 && !onUI(e) && swing.hit(hand.x, hand.y) >= 0);
+  }, { passive: true });
+  addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' && !e.button) putHand(e, e.clientX, e.clientY, 0); });
+  addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') release(); });
+  addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch') release(); });
   // 文字の選択や画像のドラッグが始まると、つまんだ手が切れてしまう
   addEventListener('mousedown', (e) => { if (hand.grab >= 0) e.preventDefault(); });
   addEventListener('dragstart', (e) => { if (hand.grab >= 0) e.preventDefault(); });
-  const release = () => { hand.grab = -1; document.body.classList.remove('is-grab'); };
-  addEventListener('pointerup', release);
-  addEventListener('pointercancel', release);
+
+  // 指は touch で受ける。pointer だと、縦スクロールが始まったとたんに届かなくなる。
+  // スクロールは止めない（passive）。縦に動かしたら離し、横や斜めならつまんだまま付いてくる
+  const FINGER = 14;
+  let downX = 0, downY = 0;
+  addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) { release(); return; }
+    const f = e.touches[0];
+    downX = f.clientX; downY = f.clientY;
+    putHand(e, f.clientX, f.clientY, FINGER);
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1) return;
+    const f = e.touches[0], dx = Math.abs(f.clientX - downX), dy = Math.abs(f.clientY - downY);
+    if (hand.grab >= 0 && dy > 14 && dy > dx * 1.3) release();
+    moveHand(f.clientX, f.clientY, FINGER);
+  }, { passive: true });
+  addEventListener('touchend', release, { passive: true });
+  addEventListener('touchcancel', release, { passive: true });
 
   // ---- 7枚の姿 ----
   const stagger = (t: number, i: number, order: number[]) => ease((t * 1.55 - (order[i] / (COUNT - 1)) * 0.55));
