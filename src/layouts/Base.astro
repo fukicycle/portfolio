@@ -1,0 +1,74 @@
+---
+import '@fukicycle/design/css/tokens.css';
+import '@fontsource/shippori-mincho/800.css';
+import '@fontsource/zen-kaku-gothic-new/400.css';
+import '@fontsource/zen-kaku-gothic-new/700.css';
+import '../styles/global.css';
+import { ui, links, type Lang } from '../data/content';
+
+interface Props { lang: Lang; noindex?: boolean }
+const { lang, noindex = false } = Astro.props;
+const t = ui[lang];
+const root = new URL('/portfolio/', Astro.site).href;
+const url = lang === 'ja' ? root : `${root}en/`;
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfilePage',
+  url,
+  inLanguage: lang,
+  mainEntity: {
+    '@type': 'Person',
+    '@id': `${root}#person`,
+    name: lang === 'ja' ? '佐藤 風輝' : 'Fuki Sato',
+    alternateName: ['佐藤風輝', '佐藤 風輝', 'Fuki Sato', 'fukicycle'],
+    familyName: lang === 'ja' ? '佐藤' : 'Sato',
+    givenName: lang === 'ja' ? '風輝' : 'Fuki',
+    url: root,
+    description: t.description,
+    jobTitle: lang === 'ja' ? 'ソフトウェアエンジニア' : 'Software engineer',
+    worksFor: { '@type': 'Organization', name: 'トヨタ自動車株式会社', alternateName: 'Toyota Motor Corporation' },
+    alumniOf: { '@type': 'EducationalOrganization', name: '大分県立大分工業高等学校' },
+    award: [
+      'Gold Medal, IT Software Solutions for Business, WorldSkills Competition 2022 Special Edition',
+      '第57回技能五輪全国大会 ITネットワークシステム管理職種 金メダル',
+      '第56回技能五輪全国大会 ITネットワークシステム管理職種 銅メダル',
+    ],
+    sameAs: [links.github, links.substack],
+  },
+};
+---
+<!doctype html>
+<html lang={lang} data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{t.title}</title>
+    <meta name="description" content={t.description} />
+    {noindex ? <meta name="robots" content="noindex" /> : (
+      <Fragment>
+        <link rel="canonical" href={url} />
+        <link rel="alternate" hreflang="ja" href={root} />
+        <link rel="alternate" hreflang="en" href={`${root}en/`} />
+        <link rel="alternate" hreflang="x-default" href={root} />
+        <script type="application/ld+json" is:inline set:html={JSON.stringify(person)} />
+      </Fragment>
+    )}
+    <meta name="theme-color" content="#BFE3FB" />
+    <link rel="icon" href="/portfolio/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="profile" />
+    <meta property="og:title" content={t.title} />
+    <meta property="og:description" content={t.description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:site_name" content={t.title} />
+    <meta property="og:locale" content={lang === 'ja' ? 'ja_JP' : 'en_US'} />
+    <meta property="og:image" content={`${root}og.png`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="佐藤風輝 Fuki Sato" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a class="skip" href="#main">{t.skip}</a>
+    <slot />
+  </body>
+</html>
