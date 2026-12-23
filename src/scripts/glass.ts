@@ -23,7 +23,7 @@ export interface Pose {
   ax: number; ay: number; cord: number;
 }
 export interface Wheel { x: number; y: number; r: number; a: number; on: number; road: number }
-export interface Ink { tex: WebGLTexture; x: number; y: number; w: number; h: number; reveal?: number }
+export interface Ink { tex: WebGLTexture; x: number; y: number; w: number; h: number; reveal?: number; veil?: number }
 
 const VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const FRAG = `
@@ -33,6 +33,7 @@ uniform vec3 inkC, g1, g2;
 uniform sampler2D ink0, ink1, picA, picB;
 uniform vec4 box0, box1;
 uniform float reveal;
+uniform vec2 veil;            // 文字のうすさ。1 に近いほど、ガラスを通したところ以外は見えない
 uniform vec4 geo[${COUNT}];   // 中心, 半幅, 半高
 uniform vec4 pose[${COUNT}];  // 下向きの単位ベクトル, cos(ねじれ), sin(ねじれ)
 uniform vec4 ext[${COUNT}];   // 角丸, 絵の濃さ, 左から何枚目, 新しい絵か
@@ -51,7 +52,7 @@ float at(sampler2D t, vec4 b, vec2 p){
 float line(float d, float w){ return 1.-smoothstep(w-px*.5,w+px,d); }
 
 float trace(vec2 p, float ior, vec3 ch){
-  float T=1., add=0.;
+  float T=1., add=0., seen=0.;
   float hue=dot(ch,vec3(0.,.33,.67));
   float edgeTint=dot(vec3(.42,.66,.78),ch), faceTint=dot(vec3(.93,.968,.985),ch);
   for(int i=0;i<${COUNT};i++){
@@ -101,6 +102,7 @@ float trace(vec2 p, float ior, vec3 ch){
     }
     // 奥の景色：少しだけ大きく、ずれて見える
     off+=vec2(-q.x*.13+turn*30.*scale,-q.y*.035);
+    seen=max(seen,in_);
     if(in_>.5) p+=(right*off.x+s.xy*off.y)*ior;
   }
   // 車輪：ガラスの管を丸めた輪と、28本の細いスポーク
@@ -115,6 +117,7 @@ float trace(vec2 p, float ior, vec3 ch){
     add+=T*in_*(k*lit*.9+.18*k+film*.4+.12);
     T*=1.-in_*(.1+.42*k*(1.-dot(vec3(.3,.7,.85),ch)*.5));
     p-=in_*n*k*34.*scale*ior;
+    seen=max(seen,(1.-smoothstep(wheel.z-px,wheel.z+px,l))*wheelA.x*.45);
     float st=6.28318/28., m=mod(ang-wheel.w,st)-st*.5;
     float inR=smoothstep(wheel.z*.075,wheel.z*.085,l)*(1.-smoothstep(wheel.z-tube*2.,wheel.z-tube,l));
     spoke=line(abs(sin(m))*l,.35)*inR*.5*wheelA.x;
@@ -123,7 +126,7 @@ float trace(vec2 p, float ior, vec3 ch){
   vec3 c=mix(g1,g2,clamp(dot(p/res,vec2(.42,.72))/.98,0.,1.));
   // 名前は、風が左から右へ渡るのに合わせて現れる
   float front=1.-smoothstep(reveal-.22,reveal,p.x/res.x);
-  float a=max(at(ink0,box0,p+vec2((1.-front)*60.*scale,0.))*front,at(ink1,box1,p));
+  float a=max(at(ink0,box0,p+vec2((1.-front)*60.*scale,0.))*front*(1.-veil.x*(1.-seen)),at(ink1,box1,p)*(1.-veil.y*(1.-seen)));
   a=max(a,spoke);
   a=max(a,line(abs(p.y-wheel.y-wheel.z-7.*scale),.5)*wheelA.y*.6);
   return dot(mix(c,inkC,a),ch)*T+add;
@@ -207,6 +210,7 @@ export function createGlass(canvas: HTMLCanvasElement) {
       bind(k, ink?.tex ?? empty);
       if (ink) gl.uniform4f(u(`box${k}`), ink.x, ink.y, ink.w, ink.h); else gl.uniform4f(u(`box${k}`), -9, -9, 1, 1);
     });
+    gl.uniform2f(u('veil'), inks[0]?.veil ?? 0, inks[1]?.veil ?? 0);
     gl.uniform1f(u('reveal'), inks[0]?.reveal ?? 9);
     bind(2, pics[0] ?? empty); bind(3, pics[1] ?? empty);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
