@@ -13,7 +13,6 @@ type Text = Record<Lang, string>;
 export const links = {
   mail: 'mailto:lego.sato.4135@gmail.com',
   github: 'https://github.com/fukicycle',
-  substack: 'https://fukisato.substack.com',
   kotliSharp: 'https://kotli-sharp.jp/',
   design: 'https://github.com/fukicycle/design',
 };
@@ -83,8 +82,8 @@ export const works: Work[] = [
 
 export const otherWorks: { name: Text; note: Text; url: string }[] = [
   { name: { ja: 'fukicycle design', en: 'fukicycle design' }, note: { ja: 'このサイトのガラスとアイコンの元になっている、自作のデザインシステム', en: 'My design system, the source of the glass and icons on this site' }, url: links.design },
+  { name: { ja: 'kotli', en: 'kotli' }, note: { ja: '手元のAI（Ollama）と話しながら、コードの読み書きやコマンドの実行を任せられる CLI ツール', en: 'A command-line coding agent that runs on local AI models through Ollama' }, url: 'https://github.com/fukicycle/kotli' },
   { name: { ja: 'my-wheel', en: 'my-wheel' }, note: { ja: '手組みホイールのスポーク長とテンションを計算する道具', en: 'Spoke length and tension calculator for hand-built wheels' }, url: 'https://github.com/fukicycle/my-wheel' },
-  { name: { ja: 'Vegelog', en: 'Vegelog' }, note: { ja: '登録なしで家族と分け合う、植物の成長記録', en: 'A plant diary to share with family, no sign-up needed' }, url: 'https://github.com/fukicycle/Vegelog' },
   { name: { ja: 'すっきり君', en: 'Sukkiri-kun' }, note: { ja: 'デスクトップのショートカットを片づける Windows の道具', en: 'A Windows tool that tidies desktop shortcuts' }, url: 'https://github.com/fukicycle/SukkiriKun' },
 ];
 
@@ -126,7 +125,6 @@ export const ui = {
     likeItems: [
       { h: '自転車', p: '競技を始めて10年ほど。ホイールは自分の手で組みます。この車輪のスポークは、愛用と同じ28本。ページを動かすと、風を受けて回ります。' },
       { h: '大分', p: 'ふるさとです。離れて暮らすいまも、大好きな場所です。' },
-      { h: '書くこと', p: '「速さと品質は、反対の言葉ではない」。技能五輪で学んだことを、英語の連載 The Craft of Code に書いています。', link: { href: links.substack, label: '連載を読む' } },
     ],
     tools: '使う道具',
     contact: ['風のたよりを、', 'どうぞ。'],
@@ -152,7 +150,6 @@ export const ui = {
     likeItems: [
       { h: 'Bicycles', p: 'I have raced for about ten years, and I build my own wheels by hand. The wheel here has 28 spokes, like mine. Scroll and the wind will turn it.' },
       { h: 'Oita', p: 'My hometown, in Kyushu. I live elsewhere now and still love it.' },
-      { h: 'Writing', p: 'Speed and quality are not opposites. I write about what WorldSkills taught me in The Craft of Code.', link: { href: links.substack, label: 'Read the newsletter' } },
     ],
     tools: 'Tools I use',
     contact: ['Send word', 'on the wind.'],
