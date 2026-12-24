@@ -17,6 +17,10 @@
   --sh-d: var(--fk-shade);
   --sh-l: var(--fk-light);
   --gutter: 56px;
+  /* 画面の高さ。読み込んだあとは stage.ts が px で固定する */
+  --sv: 100svh;
+  /* 止めて見せる区画の高さ。中身が崩れない下限があり、画面がそれより低いときは上が少し見切れる */
+  --ph: max(var(--sv), 620px);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -84,6 +88,7 @@ h3, .path-lead, .work-lead, .hero-lead { word-break: auto-phrase; text-wrap: bal
 
 /* ---------- ガラスの画面 ---------- */
 #glass { display: none; }
+.is-live:not(.is-ready) .step:not(.is-now) .year { opacity: 0; }
 .is-live #glass { display: block; position: fixed; inset: 0 0 auto; z-index: -1; width: 100%; height: 100vh; height: 100lvh; opacity: 0; pointer-events: none; }
 .is-ready #glass { opacity: 1; }
 /* 文字は canvas 側に任せる。読み上げと検索のために DOM には残す */
@@ -100,9 +105,9 @@ h3, .path-lead, .work-lead, .hero-lead { word-break: auto-phrase; text-wrap: bal
 .dock { display: none; }
 
 /* ---------- ヒーロー ---------- */
-.hero { position: relative; display: flex; flex-direction: column; height: max(100svh, 600px); touch-action: pan-y; }
-.name { flex: 1; display: flex; justify-content: center; align-items: center; font-weight: 100; line-height: 1; font-size: min(21.5vw, 60svh); letter-spacing: 0; white-space: nowrap; }
-.name-en.name { font-size: min(19vw, 56svh); gap: 0.2em; }
+.hero { position: relative; display: flex; flex-direction: column; height: max(calc(var(--sv) * 1), 600px); touch-action: pan-y; }
+.name { flex: 1; display: flex; justify-content: center; align-items: center; font-weight: 100; line-height: 1; font-size: min(21.5vw, calc(var(--sv) * 0.6)); letter-spacing: 0; white-space: nowrap; }
+.name-en.name { font-size: min(19vw, calc(var(--sv) * 0.56)); gap: 0.2em; }
 .line { display: block; }
 .hero-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; padding-bottom: 40px; }
 .hero-lead { max-width: 26em; margin-bottom: 20px; font-size: 19px; line-height: 1.8; }
@@ -121,8 +126,8 @@ h3, .path-lead, .work-lead, .hero-lead { word-break: auto-phrase; text-wrap: bal
 .work-copy .btn { margin-top: 26px; }
 
 /* 動きのある見せ方：画面に止めて、ガラスのパネルをめくる */
-.is-live .works { height: 520svh; padding: 0; }
-.is-live .pin { position: sticky; top: 0; height: 100svh; min-height: 560px; }
+.is-live .works { height: calc(var(--ph) + var(--sv) * 4.2); padding: 0; }
+.is-live .pin { position: sticky; top: min(0px, calc(100svh - var(--ph))); height: var(--ph); }
 .is-live .works .pin { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 64px; padding-block: 88px 44px; }
 .is-live .works h2 { font-size: clamp(22px, 2vw, 30px); font-weight: 200; }
 .is-live .panel { display: block; grid-area: 1 / 2 / 4 / 3; margin-top: 4px; }
@@ -151,13 +156,13 @@ h3, .path-lead, .work-lead, .hero-lead { word-break: auto-phrase; text-wrap: bal
 .year { font-weight: 100; font-size: clamp(64px, 9vw, 130px); line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap; }
 .step h3 { font-size: clamp(22px, 2.2vw, 32px); line-height: 1.5; }
 
-.is-live .path { height: 740svh; padding: 0; }
+.is-live .path { height: calc(var(--ph) + var(--sv) * 6.4); padding: 0; }
 .is-live .path .pin { padding-block: 88px 44px; }
-.is-live .path .wheel-slot { display: block; position: absolute; right: 6%; bottom: 17%; width: min(48vw, 66svh); height: min(48vw, 66svh); }
+.is-live .path .wheel-slot { display: block; position: absolute; right: 6%; bottom: 17%; width: min(48vw, calc(var(--ph) * 0.66)); height: min(48vw, calc(var(--ph) * 0.66)); }
 .is-live .steps { position: absolute; inset: 0; pointer-events: none; }
 .is-live .step { display: block; margin: 0; }
-.is-live .year { position: absolute; left: var(--gutter); top: 31%; font-size: min(19.5vw, 36svh); line-height: 1; }
-.is-live .step-in { position: absolute; left: var(--gutter); top: 63%; width: min(500px, 40vw); opacity: 0; visibility: hidden; transform: translateX(60px); transition: opacity 0.25s, transform 0.4s, visibility 0s 0.4s; pointer-events: auto; }
+.is-live .year { position: absolute; left: var(--gutter); top: 28%; font-size: min(19.5vw, calc(var(--ph) * 0.31)); line-height: 1; }
+.is-live .step-in { position: absolute; left: var(--gutter); top: 60%; width: min(500px, 40vw); opacity: 0; visibility: hidden; transform: translateX(60px); transition: opacity 0.25s, transform 0.4s, visibility 0s 0.4s; pointer-events: auto; }
 .is-live .step.is-now .step-in { opacity: 1; visibility: visible; transform: none; transition: opacity 0.4s 0.1s, transform 0.9s 0.1s cubic-bezier(0.16, 1, 0.3, 1); }
 .is-live .step.is-now ~ .step .step-in { transform: translateX(60px); }
 .is-live .is-top h3 { font-size: clamp(26px, 2.8vw, 42px); font-weight: 200; }
@@ -190,14 +195,14 @@ h3, .path-lead, .work-lead, .hero-lead { word-break: auto-phrase; text-wrap: bal
 .tools dt { font-weight: 500; }
 
 /* ---------- 連絡 ---------- */
-.contact { position: relative; display: flex; flex-direction: column; min-height: 100svh; margin-top: 45svh; touch-action: pan-y; }
-.contact h2 { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; padding: 72px 0 24px; font-weight: 100; font-size: min(8.4vw, 24svh); line-height: 1.25; letter-spacing: 0; white-space: nowrap; }
+.contact { position: relative; display: flex; flex-direction: column; min-height: calc(var(--sv) * 1); margin-top: calc(var(--sv) * 0.45); touch-action: pan-y; }
+.contact h2 { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; padding: 72px 0 24px; font-weight: 100; font-size: min(8.4vw, calc(var(--sv) * 0.24)); line-height: 1.25; letter-spacing: 0; white-space: nowrap; }
 .contact h2.name-en { column-gap: 0.25em; }
 .contact-acts { display: flex; flex-wrap: wrap; gap: 20px; margin: 22px 0; }
 .business { font-size: 15px; }
 .business a { margin-left: 0.6em; }
 .contact footer { padding: 24px 0 32px; font-size: 13px; color: var(--ink-soft); }
-.lost { min-height: 100svh; display: grid; place-content: center; justify-items: center; gap: 32px; text-align: center; }
+.lost { min-height: calc(var(--sv) * 1); display: grid; place-content: center; justify-items: center; gap: 32px; text-align: center; }
 .lost h1 { font-weight: 200; }
 
 @media (max-width: 1180px) and (min-width: 900px) {
@@ -207,7 +212,7 @@ h3, .path-lead, .work-lead, .hero-lead { word-break: auto-phrase; text-wrap: bal
 }
 
 @media (max-width: 899px) {
-  :root { --gutter: 22px; }
+  :root { --gutter: 22px; --ph: max(var(--sv), 600px); }
   body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .top { position: absolute; top: 6px; right: 10px; }
   .top-nav { display: none; }
@@ -215,9 +220,9 @@ h3, .path-lead, .work-lead, .hero-lead { word-break: auto-phrase; text-wrap: bal
   .dock { position: fixed; z-index: 20; inset: auto 12px calc(10px + env(safe-area-inset-bottom)); display: flex; border-radius: 20px; box-shadow: 0 16px 30px -16px rgb(19 38 59 / 0.55); }
   .dock a { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; font-size: 12px; font-weight: 500; line-height: 1.3; text-decoration: none; }
 
-  .hero { height: max(calc(100svh - 76px), 560px); }
-  .name { flex-direction: column; font-size: min(44vw, 28svh); padding-top: 28px; }
-  .name-en.name { font-size: min(41vw, 27svh); gap: 0; }
+  .hero { height: max(calc(var(--sv) - 76px), 420px); }
+  .name { flex-direction: column; font-size: min(44vw, calc(var(--sv) * 0.28)); padding-top: 28px; }
+  .name-en.name { font-size: min(41vw, calc(var(--sv) * 0.27)); gap: 0; }
   .hero-foot { padding-bottom: 18px; gap: 16px; }
   .hero-lead { font-size: 16px; margin-bottom: 14px; }
   .hero-ctl { flex-direction: column; gap: 12px; }
@@ -226,7 +231,6 @@ h3, .path-lead, .work-lead, .hero-lead { word-break: auto-phrase; text-wrap: bal
   .works, .path, .likes, .more { padding-top: 104px; }
   .work, .step, .likes, .more { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 
-  .is-live .pin { min-height: 0; }
   .is-live .works .pin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; row-gap: 10px; padding-block: 14px 82px; }
   .is-live .works h2 { font-size: 20px; }
   .is-live .panel { grid-area: 2 / 1; margin: 0 -10px; }
@@ -239,26 +243,62 @@ h3, .path-lead, .work-lead, .hero-lead { word-break: auto-phrase; text-wrap: bal
   .is-live .work-lead { margin: 2px 0 4px; font-size: 15px; }
   .is-live .work-copy .btn { min-height: 46px; margin-top: 12px; }
 
-  .is-live .path .pin { padding-block: 12px 0; }
+  .is-live .path .pin { --wheel: min(76vw, calc(var(--ph) * 0.35)); padding-block: 12px 0; }
   .is-live .path h2 { font-size: 30px; }
   .path-head p { font-size: 12px; line-height: 1.6; }
   .path-head .path-lead { margin-top: 0; font-size: min(15px, 4vw); }
-  .is-live .path .wheel-slot { right: -9vw; top: 22svh; bottom: auto; width: min(76vw, 35svh); height: min(76vw, 35svh); }
-  .is-live .year { top: 27svh; font-size: min(20vw, 20svh); }
-  .is-live .step-in { top: calc(22svh + min(76vw, 35svh) + 10px); right: var(--gutter); width: auto; font-size: 14px; line-height: 1.7; }
-  .is-live .is-next .step-in { top: calc(22svh + min(76vw, 35svh) + 10px); width: auto; }
+  .is-live .path .wheel-slot { right: -9vw; top: calc(var(--ph) * 0.21); bottom: auto; width: var(--wheel); height: var(--wheel); }
+  .is-live .year { top: calc(var(--ph) * 0.26); font-size: min(20vw, calc(var(--ph) * 0.2)); }
+  .is-live .step-in { top: calc(var(--ph) * 0.21 + var(--wheel) + 14px); right: var(--gutter); width: auto; font-size: 14px; line-height: 1.7; }
+  .is-live .is-next .step-in { top: calc(var(--ph) * 0.21 + var(--wheel) + 14px); width: auto; }
   .is-live .is-next h3 { font-size: 28px; margin-bottom: 2px; }
   .is-live .year-nav { left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); justify-content: space-between; gap: 0; }
   .year-nav button { padding: 0 4px; font-size: 13px; }
   .year-nav button::after { left: 6px; right: 6px; }
 
   .is-live .likes .wheel-slot { width: 122%; margin-left: 8%; }
-  .contact { min-height: calc(100svh - 76px); margin-top: 30svh; }
-  .contact h2 { flex-direction: column; align-items: center; font-size: min(13.4vw, 13svh); font-weight: 200; }
-  .contact h2.name-en { font-size: min(15vw, 13svh); }
+  .contact { min-height: calc(var(--sv) - 76px); margin-top: calc(var(--sv) * 0.3); }
+  .contact h2 { flex-direction: column; align-items: center; font-size: min(13.4vw, calc(var(--sv) * 0.13)); font-weight: 200; }
+  .contact h2.name-en { font-size: min(15vw, calc(var(--sv) * 0.13)); }
   .contact-acts { gap: 14px; }
   .contact-acts .btn { flex: 1 1 40%; padding: 0 12px; }
   .contact-acts .btn-primary { flex-basis: 100%; }
+}
+
+/* 低い画面（アプリ内ブラウザ、横に広い小さな窓）：重ねずに、文字と余白を詰める */
+@media (max-height: 760px) and (min-width: 900px) {
+  .is-live .pin.wrap { padding-block: 76px 30px; }
+  .is-live .work-copy { font-size: 15px; line-height: 1.75; }
+  .is-live .work-copy h3 { font-size: clamp(34px, 3.8vw, 52px); }
+  .is-live .work-lead { margin: 6px 0 8px; font-size: 17px; line-height: 1.6; }
+  .is-live .work-copy .btn { min-height: 46px; margin-top: 16px; }
+  .is-live .path h2 { font-size: 38px; }
+  .is-live .path .pin { padding-top: 48px; }
+  .path-head .path-lead { margin-top: 0; font-size: 16px; }
+  .path-head p { font-size: 13px; line-height: 1.6; }
+  .is-live .step-in { font-size: 14px; line-height: 1.65; }
+  .is-live .step h3 { font-size: 21px; }
+  .is-live .is-top h3 { font-size: 26px; }
+  .is-live .is-next h3 { font-size: 32px; }
+  .is-live .year-nav { bottom: 18px; }
+}
+@media (max-height: 700px) and (max-width: 899px) {
+  .name { font-size: min(44vw, calc(var(--sv) * 0.24)); padding-top: 20px; }
+  .name-en.name { font-size: min(41vw, calc(var(--sv) * 0.23)); }
+  .hero-foot { padding-bottom: 14px; }
+  .hero-lead { font-size: 15px; line-height: 1.6; margin-bottom: 10px; }
+  .is-live .works .pin { row-gap: 6px; padding-block: 8px 76px; }
+  .is-live .works h2 { font-size: 17px; }
+  .is-live .work-copy { font-size: 13px; line-height: 1.6; }
+  .is-live .work-copy h3 { font-size: 26px; }
+  .is-live .work-lead { font-size: 14px; line-height: 1.55; }
+  .is-live .work-copy .btn { min-height: 44px; margin-top: 8px; }
+  .is-live .path h2 { font-size: 24px; }
+  .is-live .path .pin { --wheel: min(76vw, calc(var(--ph) * 0.32)); padding-top: 8px; }
+  .is-live .step-in { font-size: 13px; line-height: 1.6; }
+  .is-live .step h3 { font-size: 20px; }
+  .is-live .is-top h3, .is-live .is-next h3 { font-size: 24px; }
+  .step .btn { min-height: 44px; margin-top: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

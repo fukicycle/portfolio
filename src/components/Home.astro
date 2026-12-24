@@ -107,7 +107,6 @@ const nav = [
           <div class="like">
             <h3>{l.h}</h3>
             <p>{l.p}</p>
-            {'link' in l && <a href={l.link.href}>{l.link.label}</a>}
           </div>
         ))}
       </div>
@@ -136,7 +135,6 @@ const nav = [
         <div class="contact-acts">
           <a class="btn btn-primary" href={links.mail}>{t.mail}</a>
           <a class="btn" href={links.github}>GitHub<Icon name="external" size={18} /></a>
-          <a class="btn" href={links.substack}>Substack<Icon name="external" size={18} /></a>
         </div>
         <p class="business">{t.business}<a href={links.kotliSharp}>{t.businessLink}</a></p>
         <footer>© 2026 Fuki Sato</footer>

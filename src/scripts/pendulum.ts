@@ -51,6 +51,7 @@ export function createPendulums() {
       p.fall = drop && first;
       if (p.fall) { p.x2 += half * 0.14 * Math.sin(i * 2.1 + 1); p.yaw = Math.sin(i * 1.9) * 0.9; }
       p.u1 = p.u2 = p.v1 = p.v2 = 0;
+      if (!Number.isFinite(p.yaw + p.yawV)) p.yaw = p.yawV = 0;
     });
   };
 

@@ -20,13 +20,15 @@ export async function start() {
   const all = <T extends HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)];
   if (!root.classList.contains('is-live')) return;
   const canvas = $<HTMLCanvasElement>('#glass');
-  const glass = createGlass(canvas);
-  if (!glass) { root.classList.remove('is-live'); return; }
+  const first = createGlass(canvas);
+  if (!first) { root.classList.remove('is-live'); return; }
+  let glass = first;
 
   const hero = $('#hero'), worksEl = $('#works'), pathEl = $('#path'), contact = $('#contact');
   const panel = $('#panel'), wheelA = $('#wheel-a'), wheelB = $('#wheel-b');
   const workEls = all('.work'), workBtns = all<HTMLButtonElement>('.work-nav button'), stepEls = all('.step');
   const yearEls = all('.year'), yearBtns = all<HTMLButtonElement>('.year-nav button');
+  const pinW = $('#works .pin'), pinP = $('#path .pin');
   const swing = createPendulums();
   const { hand } = swing;
 
@@ -60,7 +62,8 @@ export async function start() {
   all('h2[data-swing]').forEach((el) => seen.observe(el));
 
   // ---- 文字を絵にする（ガラス越しに曲げるため）。DOM と同じ場所・同じ書体で描く ----
-  interface Sheet extends Ink { px: number; py: number }
+  const nameEl = $('#name'), contactEl = $('#contact-t');
+  interface Sheet extends Ink { px: number }
   const sheet = (el: HTMLElement, old?: Sheet): Sheet => {
     const cs = getComputedStyle(el), o = el.getBoundingClientRect(), pad = 24;
     const q = Math.min(devicePixelRatio || 1, 2, 4000 / (o.width + pad * 2));
@@ -76,9 +79,9 @@ export async function start() {
       const lead = (r.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
       g.fillText(l.textContent ?? '', r.left - o.left + pad, r.top - o.top + pad + lead + m.fontBoundingBoxAscent);
     });
-    return { tex: glass.texture(c, old?.tex), px: o.left - pad, py: o.top + scrollY - pad, x: 0, y: 0, w: o.width + pad * 2, h: o.height + pad * 2 };
+    return { tex: glass.texture(c, old?.tex), px: o.left - pad, x: 0, y: 0, w: o.width + pad * 2, h: o.height + pad * 2 };
   };
-  let nameInk: Sheet, contactInk: Sheet, yearInks: Sheet[] = [];
+  let nameInk: Sheet | undefined, contactInk: Sheet | undefined, yearInks: Sheet[] = [];
 
   // ---- 作品の画面を、パネル1枚の絵に組む ----
   let pics: WebGLTexture[] = [];
@@ -110,15 +113,41 @@ export async function start() {
   };
 
   const tall = () => W < 900 && H > W;
+
+  /**
+   * 高さの基準（--sv）を px で決めて持っておく。
+   * アプリ内ブラウザ（Threads など）は、帯が出入りするたびに画面の高さが変わり、svh まで動く。
+   * そのままだと何十画面ぶんもあるページ全体が伸び縮みして、文字やガラスの位置がずれる。
+   */
+  const coarse = matchMedia('(pointer: coarse)');
+  let sv = 0, svW = 0, stickW = 0, stickP = 0;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;visibility:hidden;width:0;height:100svh';
+  document.body.append(probe);
+  const fixHeight = () => {
+    const h = probe.offsetHeight || innerHeight;
+    if (!coarse.matches || svW !== innerWidth || Math.abs(h - sv) > 140) {
+      sv = h; svW = innerWidth;
+      root.style.setProperty('--sv', `${sv}px`);
+    }
+    // 画面より背の高い区画は、下端をそろえて止める（top が負になる）
+    stickW = parseFloat(getComputedStyle(pinW).top) || 0;
+    stickP = parseFloat(getComputedStyle(pinP).top) || 0;
+  };
+  /** 区画が画面に止まっているあいだの、スクロール位置のはじめと終わり */
+  const held = (sec: HTMLElement, pin: HTMLElement, stick: number) => [sec.offsetTop - stick, sec.offsetTop + sec.offsetHeight - pin.offsetHeight - stick];
+
   const layout = () => {
-    W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.style.height = '';
+    W = canvas.clientWidth; H = Math.max(canvas.clientHeight, innerHeight);
+    canvas.style.height = `${H}px`;
     scale = tall() ? 0.72 : clamp(W / 1440, 0.7, 1.35);
     best = Math.min(devicePixelRatio || 1, W < 900 ? 2 : 1.5);
     ratio = Math.min(ratio === 1 ? best : ratio, best);
     glass.resize(ratio, scale);
     swing.layout(tall() ? TALL : WIDE, W, H, scrollY < H * 0.5);
-    nameInk = sheet($('#name'), nameInk);
-    contactInk = sheet($('#contact-t'), contactInk);
+    nameInk = sheet(nameEl, nameInk);
+    contactInk = sheet(contactEl, contactInk);
     yearInks = yearEls.map((el, i) => sheet(el, yearInks[i]));
     compose();
   };
@@ -136,11 +165,12 @@ export async function start() {
     workBtns.forEach((b, i) => (i === k ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
   };
   // 選んだ項目の「ちょうど真ん中」まで進む
-  const jump = (sec: HTMLElement, btns: HTMLButtonElement[]) => btns.forEach((b, k) => b.addEventListener('click', () => {
-    scrollTo({ top: sec.offsetTop + ((sec.offsetHeight - innerHeight) * (k + 0.5)) / btns.length, behavior: 'smooth' });
+  const jump = (range: () => number[], btns: HTMLButtonElement[]) => btns.forEach((b, k) => b.addEventListener('click', () => {
+    const [a, z] = range();
+    scrollTo({ top: a + ((z - a) * (k + 0.5)) / btns.length, behavior: 'smooth' });
   }));
-  jump(worksEl, workBtns);
-  jump(pathEl, yearBtns);
+  jump(() => held(worksEl, pinW, stickW), workBtns);
+  jump(() => held(pathEl, pinP, stickP), yearBtns);
 
   // 年表の位置（0 が最初の年）。スクロールでは行き先の年だけを決め、車輪は自分の勢いで転がって必ず年の上で止まる
   let at = 0, atV = 0;
@@ -296,9 +326,12 @@ export async function start() {
 
   let slow = 0, frames = 0, last = performance.now(), stepNow = 0;
   const nextAt = stepEls.findIndex((el) => el.classList.contains('is-next'));
+  let alive = true, stopped = false;
   const frame = (t: number) => {
+    if (stopped) return;
     requestAnimationFrame(frame);
-    if (document.hidden) { last = t; return; }
+    // 見えていない・大きさがまだ無い・描く権利を失っているあいだは、計算も進めない
+    if (document.hidden || !alive || !W || !H || !nameInk || !contactInk) { last = t; return; }
     const raw = (t - last) / 1000, dt = clamp(raw, 0.001, 0.05);
     last = t;
     // 重い端末では、描く細かさを自動で下げる
@@ -314,10 +347,12 @@ export async function start() {
     intro = Math.min(intro + dt * 0.95, 1.4);
 
     const vh = innerHeight;
-    const wTop = worksEl.offsetTop, wEnd = wTop + worksEl.offsetHeight - vh;
-    const pTop = pathEl.offsetTop, pEnd = pTop + pathEl.offsetHeight - vh, cTop = contact.offsetTop;
+    const [wTop, wEnd] = held(worksEl, pinW, stickW), [pTop, pEnd] = held(pathEl, pinP, stickP);
+    // いちばん下まで来たら必ず吊り終わる。見える高さが変わって、連絡の上端まで届かないこともあるため
+    const cTop = Math.min(contact.offsetTop, root.scrollHeight - vh);
     const rA = wheelA.getBoundingClientRect(), rB = wheelB.getBoundingClientRect(), rP = panel.getBoundingClientRect();
-    const restAt = Math.max(pEnd + vh * 0.6, rB.top + y + rB.height / 2 - vh / 2);
+    // 縦長の画面では、文字の下の置き場所へ先に移っておく（読んでいる文字の後ろを横切らない）
+    const restAt = tall() ? pEnd + vh * 0.55 : Math.max(pEnd + vh * 0.6, rB.top + y + rB.height / 2 - vh / 2);
 
     const tSlat = (smoothY - vh * 0.12) / (wTop - vh * 0.12);
     const tWheel = (smoothY - wEnd - vh * 0.04) / (pTop - wEnd - vh * 0.04);
@@ -375,12 +410,15 @@ export async function start() {
 
     // 画面に出ている文字だけを渡す
     const inks: Ink[] = [];
-    const place = (o: Sheet, dx = 0, reveal?: number) => { const q = { ...o, x: o.px + dx, y: o.py - y, reveal }; if (q.y < H && q.y + q.h > 0 && q.x < W && q.x + q.w > 0) inks.push(q); };
-    if (y < H * 1.2) place(nameInk, 0, intro);
+    // 位置は毎回 DOM から取る（覚えた位置だと、ページの長さが変わったときに文字が消える）
+    const place = (o: Sheet, el: HTMLElement, reveal?: number) => { const q = { ...o, x: o.px, y: el.getBoundingClientRect().top - 24, reveal }; if (q.y < H && q.y + q.h > 0 && q.x < W && q.x + q.w > 0) inks.push(q); };
+    if (y < H * 1.2) place(nameInk, nameEl, intro);
     else if (y > pTop - vh && y < pEnd + vh) yearInks.forEach((o, i) => { const q = { ...o, x: o.px + (i - at) * gap + (i === nextAt ? deep : 0), y: yearEls[i].getBoundingClientRect().top - 24, veil: i === nextAt ? 0.72 : 0 }; if (Math.abs(i - at) < 0.999 || (i === nextAt && q.x < W)) inks.push(q); });
-    else place(contactInk);
+    else place(contactInk, contactEl);
 
     glass.draw(poses, wheel, inks.slice(0, 2), [pics[from], pics[now]], slots);
+    // 1枚でも描けてから、文字を canvas に任せる
+    if (!root.classList.contains('is-ready')) root.classList.add('is-ready');
   };
 
   await Promise.race([
@@ -390,20 +428,44 @@ export async function start() {
     ]),
     new Promise((r) => setTimeout(r, 4000)),
   ]);
-  layout();
-  root.classList.add('is-ready');
+  /** 大きさがまだ無い（裏で読み込まれた、開く途中など）なら、あとで組む。0 のまま計算すると全部が壊れて真っ黒になる */
+  let sign = '';
+  const measure = () => [W, H, sv, innerWidth, getComputedStyle(nameEl).fontSize, getComputedStyle(contactEl).fontSize, getComputedStyle(yearEls[0]).fontSize, panel.offsetWidth, panel.offsetHeight].join();
+  const fit = (force = false) => {
+    if (!alive || !innerWidth || !innerHeight || !root.clientWidth) return;
+    fixHeight();
+    if (!force && sign && measure() === sign && innerHeight <= H) return;
+    if (!canvas.clientWidth && !W) return;
+    layout();
+    sign = measure();
+  };
+  fit();
   requestAnimationFrame((t) => { last = t; frame(t); });
 
   imgs.flat().forEach((im) => { im.loading = 'eager'; });
-  void Promise.all(imgs.flat().map((im) => im.decode().catch(() => {}))).then(compose);
+  void Promise.all(imgs.flat().map((im) => im.decode().catch(() => {}))).then(() => { if (alive && W) compose(); });
 
-  // スマホのアドレス欄の出入りくらいの高さの変化では、組み直さない
-  let lw = W, lh = H, timer = 0;
-  addEventListener('resize', () => {
-    clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      if (canvas.clientWidth === lw && Math.abs(canvas.clientHeight - lh) < 140) return;
-      layout(); lw = W; lh = H;
-    }, 120);
+  let timer = 0;
+  const later = () => { clearTimeout(timer); timer = window.setTimeout(() => fit(), 120); };
+  addEventListener('resize', later);
+  addEventListener('pageshow', later);
+  document.addEventListener('visibilitychange', later);
+  new ResizeObserver(later).observe(root);
+
+  // 別のアプリから戻ったときなどに、描く権利が取り上げられることがある。いったんふつうの文字に戻し、返ってきたら組み直す
+  let giveUp = 0;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    alive = false;
+    root.classList.remove('is-ready');
+    giveUp = window.setTimeout(() => { if (!alive && !document.hidden) { stopped = true; root.classList.remove('is-live'); } }, 6000);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(giveUp);
+    const again = createGlass(canvas);
+    if (!again || stopped) { stopped = true; root.classList.remove('is-live'); return; }
+    glass = again; alive = true;
+    nameInk = contactInk = undefined; yearInks = []; pics = [];
+    fit(true);
   });
 }
