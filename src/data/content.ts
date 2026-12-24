@@ -90,7 +90,7 @@ export const otherWorks: { name: Text; note: Text; url: string }[] = [
 
 /** 歩み。実際の順番なので年で並べる */
 export const steps: { year: Text; title: Text; body: Text; top?: boolean; next?: boolean }[] = [
-  { year: { ja: '2017', en: '2017' }, title: { ja: '未経験で入社', en: 'Starting from zero' }, body: { ja: '大分工業高校を出て、トヨタ自動車へ。Linux、Windows Server、Cisco を一から学ぶ。', en: 'Joined Toyota Motor from Oita Technical High School. Learned Linux, Windows Server and Cisco from scratch.' } },
+  { year: { ja: '2017', en: '2017' }, title: { ja: '未経験で入社', en: 'Starting from zero' }, body: { ja: '大分工業高校を卒業し、トヨタ自動車へ。Linux、Windows Server、Cisco を一から学ぶ。', en: 'Joined Toyota Motor from Oita Technical High School. Learned Linux, Windows Server and Cisco from scratch.' } },
   { year: { ja: '2018–19', en: '2018–19' }, title: { ja: 'ネットワークで日本一', en: 'National champion in networks' }, body: { ja: '技能五輪全国大会 ITネットワークシステム管理。第56回で銅、第57回で金。', en: 'National Skills Competition, IT Network Systems Administration. Bronze at the 56th, gold at the 57th.' } },
   { year: { ja: '2020–22', en: '2020–22' }, title: { ja: 'プログラミングで世界一', en: 'World champion in software' }, body: { ja: '技能五輪国際大会（WorldSkills 2022）IT Software Solutions for Business 職種で優勝。はじめてのプログラミングから3年、1日およそ10時間の訓練。', en: 'Gold in IT Software Solutions for Business at WorldSkills 2022. Three years after first learning to code, at about ten hours a day.' }, top: true },
   { year: { ja: '2023–24', en: '2023–24' }, title: { ja: '教える側へ', en: 'Coaching the next team' }, body: { ja: '技能五輪の専任指導者として、日本代表と全国大会の選手を育てる。', en: 'Full-time WorldSkills trainer for national and international competitors.' } },
