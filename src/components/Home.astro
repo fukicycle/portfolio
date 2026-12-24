@@ -7,7 +7,7 @@ import { ui, works, otherWorks, steps, tools, links, type Lang } from '../data/c
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = ui[lang];
-const other = lang === 'ja' ? { href: '/portfolio/en/', lang: 'en' } : { href: '/portfolio/', lang: 'ja' };
+const other = lang === 'ja' ? { href: '/en/', lang: 'en' } : { href: '/', lang: 'ja' };
 const nameLines = lang === 'ja' ? ['佐藤', '風輝'] : ['Fuki', 'Sato'];
 const nav = [
   { id: 'works', icon: 'image', label: t.nav.works },

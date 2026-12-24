@@ -74,6 +74,6 @@
 
 ## 6. 検索
 
-- ページのアドレス（`/portfolio/`）、`sitemap.xml`、Google の確認ファイルは変えない
-- 本文は HTML に書き出す。日本語 `/portfolio/` と英語 `/portfolio/en/` を hreflang で結ぶ
+- ページのアドレス（`https://fuki-sato.kotli-sharp.jp/`）、`sitemap.xml`、Google の確認ファイルは変えない。以前の `fukicycle.github.io/portfolio/` からの転送も残す
+- 本文は HTML に書き出す。日本語 `/` と英語 `/en/` を hreflang で結ぶ
 - `og.png` は、ヒーローを 1200×630 で撮ったもの。タイトルと OGP 画像に大会の実績は入れない

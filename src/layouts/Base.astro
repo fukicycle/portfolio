@@ -10,7 +10,7 @@ import { ui, links, type Lang } from '../data/content';
 interface Props { lang: Lang; noindex?: boolean }
 const { lang, noindex = false } = Astro.props;
 const t = ui[lang];
-const root = new URL('/portfolio/', Astro.site).href;
+const root = new URL('/', Astro.site).href;
 const url = lang === 'ja' ? root : `${root}en/`;
 const person = {
   '@context': 'https://schema.org',
@@ -55,7 +55,7 @@ const person = {
       </Fragment>
     )}
     <meta name="theme-color" content="#BFDFF5" />
-    <link rel="icon" href="/portfolio/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta property="og:type" content="profile" />
     <meta property="og:title" content={t.title} />
     <meta property="og:description" content={t.description} />
