@@ -2,7 +2,6 @@
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  site: 'https://fukicycle.github.io',
-  base: '/portfolio',
+  site: 'https://fuki-sato.kotli-sharp.jp',
   trailingSlash: 'always',
 });

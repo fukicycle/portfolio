@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
 
-/** Search Console に登録済みのアドレス（/portfolio/sitemap.xml）を変えないため、自分で書き出す */
+/** Search Console に登録済みのアドレス（/sitemap.xml）を変えないため、自分で書き出す */
 export const GET: APIRoute = ({ site }) => {
-  const root = new URL('/portfolio/', site).href;
+  const root = new URL('/', site).href;
   const today = new Date().toISOString().slice(0, 10);
   const alt = `<xhtml:link rel="alternate" hreflang="ja" href="${root}"/><xhtml:link rel="alternate" hreflang="en" href="${root}en/"/>`;
   const urls = [root, `${root}en/`].map((u) => `<url><loc>${u}</loc><lastmod>${today}</lastmod>${alt}</url>`).join('');

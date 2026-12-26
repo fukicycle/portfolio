@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://fukicycle.github.io/portfolio/sitemap.xml
+Sitemap: https://fuki-sato.kotli-sharp.jp/sitemap.xml
